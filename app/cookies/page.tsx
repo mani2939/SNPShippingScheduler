@@ -4,7 +4,7 @@ import Brand from "../brand";
 
 export const metadata: Metadata = {
   title: "Cookies & privacy | SNP Dispatch",
-  description: "How SNP Dispatch uses sign-in cookies and optional fonts.",
+  description: "How SNP Dispatch uses sign-in cookies, optional fonts and Google advertising.",
 };
 
 export default function CookiesPage() {
@@ -29,8 +29,13 @@ export default function CookiesPage() {
         <section className="panel">
           <h2>Your choice and optional fonts</h2>
           <p>We save your Accept or Decline choice in this browser&apos;s local storage as <code>snp_cookie_choice_v1</code> for up to 180 days. This remembers your preference; it is not used to track you. If you accept, your browser requests fonts from Google Fonts. This shares your IP address and browser request details with Google. If you decline, the site uses system fonts and does not request Google Fonts. You can withdraw your choice at any time with Cookie settings.</p>
-          <p>We do not currently use analytics or advertising cookies. If we add optional tracking in future, we will ask for a separate choice before it loads.</p>
+          <p>The font preference buttons control Google Fonts only. Advertising privacy choices are separate.</p>
           <p>For questions about this site&apos;s data use, contact <a href="mailto:support@shapesandpieces.com">support@shapesandpieces.com</a>. Google&apos;s handling of font requests is described in its <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</p>
+        </section>
+        <section className="panel">
+          <h2>Google advertising</h2>
+          <p>We use Google AdSense, which may display ads on this site. Google and its partners may use cookies and device information to select and measure ads, including based on previous visits to this or other websites.</p>
+          <p>Where an advertising consent message is shown, use it to accept, reject or manage ad options. You can also manage personalised advertising in <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>. Read <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">how Google uses information from partner sites</a>.</p>
         </section>
       </main>
     </>

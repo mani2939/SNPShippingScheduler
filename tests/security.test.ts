@@ -50,10 +50,12 @@ test("JSON input stops oversized streamed bodies and counts UTF-8 bytes", async 
   await assert.rejects(smallJSON(new Request("http://localhost",{method:"POST",body:'{}',headers:{"Content-Length":"4097"}})),/Request is too large/);
 });
 
-test("production CSP restricts scripts with nonces while allowing fonts, photos and compression", () => {
+test("production CSP restricts scripts with nonces while allowing fonts, photos, AdSense and compression", () => {
   const policy = contentSecurityPolicy("random-test-nonce");
   assert.match(policy,/script-src 'self' 'nonce-random-test-nonce' 'strict-dynamic'/);
   assert(!policy.match(/script-src[^;]*'unsafe-inline'/));
   assert(!policy.includes("'unsafe-eval'"));
+  assert.match(policy, /frame-src 'self' https:\/\/\*\.googlesyndication\.com/);
+  assert.match(policy, /connect-src 'self' https:\/\/\*\.googlesyndication\.com/);
   for (const directive of ["object-src 'none'","base-uri 'none'","frame-ancestors 'none'","form-action 'self'","connect-src 'self'","'wasm-unsafe-eval'","worker-src 'self' blob:","https://fonts.gstatic.com"]) assert(policy.includes(directive));
 });

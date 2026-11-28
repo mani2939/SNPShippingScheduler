@@ -66,12 +66,12 @@ export default function CookieConsent() {
         <section className="cookie-banner" role="region" aria-label="Cookie choices">
           <div className="cookie-banner-copy">
             <strong>Cookies & privacy</strong>
-            <p>We use essential cookies to keep your account secure. With your permission, we also load fonts from Google, which sends your IP address to Google. We do not use analytics or advertising cookies.</p>
+            <p>We use essential cookies to keep your account secure. With your permission, we also load fonts from Google, which sends your IP address to Google. Google AdSense may also show ads. Google’s advertising privacy controls are separate from this font choice.</p>
             <Link href="/cookies">How cookies are used</Link>
           </div>
           <div className="cookie-banner-actions">
-            <button type="button" onClick={() => choose("accept")}>Accept</button>
-            <button type="button" onClick={() => choose("decline")}>Decline</button>
+            <button type="button" onClick={() => choose("accept")}>Accept fonts</button>
+            <button type="button" onClick={() => choose("decline")}>Use system fonts</button>
           </div>
         </section>
       ) : (

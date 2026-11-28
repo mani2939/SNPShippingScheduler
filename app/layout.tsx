@@ -14,9 +14,17 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   // Nonces must be generated per request, including otherwise static pages.
-  await headers();
+  const nonce = (await headers()).get("x-nonce") || undefined;
   return (
     <html lang="en">
+      <head>
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3633448965513063"
+          crossOrigin="anonymous"
+          nonce={nonce}
+        />
+      </head>
       <body>{children}<CookieConsent /></body>
     </html>
   );
