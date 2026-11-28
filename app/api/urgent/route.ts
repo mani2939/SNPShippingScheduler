@@ -13,6 +13,7 @@ export async function POST(request: NextRequest) {
     const urgent = await createUrgentRequest(customer, await smallJSON(request));
     return NextResponse.json({ reference: urgent.reference }, { status: 201 });
   } catch (e) {
+    if (e instanceof Error && ["Invalid request.", "Request is too large."].includes(e.message)) { return NextResponse.json({ error: e.message }, { status: 400 }); }
     const message = e instanceof Error ? e.message : "";
     const safe = /^(Enter |Invalid |Choose |This request|You already|Your data deletion)/.test(message);
     return NextResponse.json({ error: safe ? message : "Could not save urgent request. Please try again." }, { status: message.includes("active booking") || message.includes("data deletion request") ? 409 : safe ? 400 : 503 });

@@ -1,41 +1,28 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { pool } from "./db";
+import { createAdminSession, validAdminSession, revokeAdminSession } from "./admin-session";
+export { smallJSON } from "./request-input";
+import { createHmac } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
 import { adminConfigured } from "./credentials";
 export { adminConfigured, credentialsMatch } from "./credentials";
-function sign(value: string) {
-  return createHmac("sha256", process.env.SESSION_SECRET!)
-    .update(value)
-    .digest("hex");
+function adminConfig() {
+  return { username: process.env.ADMIN_USERNAME!, passwordHash: process.env.ADMIN_PASSWORD_HASH!, secret: process.env.SESSION_SECRET! };
 }
-export function newSession() {
-  const payload = Buffer.from(
-    JSON.stringify({
-      username: process.env.ADMIN_USERNAME,
-      exp: Date.now() + 8 * 60 * 60 * 1000,
-      nonce: randomBytes(16).toString("hex"),
-    }),
-  ).toString("base64url");
-  return payload + "." + sign(payload);
+export async function newSession() {
+  if (!adminConfigured()) throw Error("Admin sign-in has not been configured.");
+  return createAdminSession(pool(), adminConfig());
 }
 export async function isAdmin() {
   if (!adminConfigured()) return false;
-  const token = (await cookies()).get("snp_admin")?.value;
-  if (!token) return false;
   try {
-    const [payload, sig] = token.split(".");
-    const expected = Buffer.from(sign(payload), "hex"),
-      actual = Buffer.from(sig, "hex");
-    if (expected.length !== actual.length || !timingSafeEqual(expected, actual))
-      return false;
-    const session = JSON.parse(Buffer.from(payload, "base64url").toString());
-    return (
-      session.username === process.env.ADMIN_USERNAME &&
-      session.exp > Date.now()
-    );
-  } catch {
-    return false;
-  }
+    const token = (await cookies()).get("snp_admin")?.value;
+    return token ? await validAdminSession(pool(), token, adminConfig()) : false;
+  } catch { return false; }
+}
+export async function endAdminSession() {
+  const token = (await cookies()).get("snp_admin")?.value;
+  if (token) await revokeAdminSession(pool(), token);
 }
 export function sameOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
@@ -55,9 +42,4 @@ export function clientKey(request: NextRequest, category: string) {
       .update(ip)
       .digest("hex")
   );
-}
-export async function smallJSON(request: NextRequest) {
-  const text = await request.text();
-  if (text.length > 4096) throw new Error("Request is too large.");
-  return JSON.parse(text);
 }

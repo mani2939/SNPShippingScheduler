@@ -109,7 +109,7 @@ test("weekday rollout opens Tuesday and Thursday while preserving bookings and w
     await insert('2026-11-23','slot-1');
     await assert.rejects(insert('2026-11-24','slot-1'), {code:'23514'});
     await insert('2026-11-28','slot-1',true);
-    assert.equal(await migrate(client(db), migrations, quiet),1);
+    assert.equal(await migrate(client(db), migrations, quiet), migrations.filter(m => m.name >= "0015").length);
     for (const date of ['2026-11-24','2026-11-26']) {
       for (const slot of ['slot-1','slot-2','slot-3']) await insert(date,slot);
       await assert.rejects(insert(date,'slot-1'),{code:'23505'});

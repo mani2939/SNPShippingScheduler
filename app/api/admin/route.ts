@@ -10,6 +10,7 @@ import {
   adminConfigured,
   credentialsMatch,
   newSession,
+  endAdminSession,
   isAdmin,
   sameOrigin,
   clientKey,
@@ -91,7 +92,8 @@ export async function POST(request: NextRequest) {
           { error: "Admin sign-in has not been configured." },
           { status: 503 },
         );
-      if (!(await rateLimit(clientKey(request, "login"), 10, 900)))
+      if (!(await rateLimit(clientKey(request, "login"), 10, 900))
+        || !(await rateLimit("admin-login:global", 50, 900)))
         return NextResponse.json(
           { error: "Too many attempts. Please wait 15 minutes." },
           { status: 429 },
@@ -102,7 +104,7 @@ export async function POST(request: NextRequest) {
           { status: 401 },
         );
       const r = NextResponse.json({ ok: true });
-      r.cookies.set("snp_admin", newSession(), {
+      r.cookies.set("snp_admin", await newSession(), {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "strict",
@@ -114,6 +116,7 @@ export async function POST(request: NextRequest) {
     if (!(await isAdmin()))
       return NextResponse.json({ error: "Please sign in." }, { status: 401 });
     if (input.action === "logout") {
+      await endAdminSession();
       const r = NextResponse.json({ ok: true });
       r.cookies.set("snp_admin", "", { maxAge: 0, path: "/" });
       return r;
@@ -195,6 +198,7 @@ export async function POST(request: NextRequest) {
     } else throw Error("Unknown action.");
     return NextResponse.json({ ok: true });
   } catch (e) {
+    if (e instanceof Error && ["Invalid request.", "Request is too large."].includes(e.message)) { return NextResponse.json({ error: e.message }, { status: 400 }); }
     const message = e instanceof Error ? e.message : "";
     const safe =
       /^(Choose |This slot|Only confirmed|Only dispatched|Use |Enter |Invalid |Urgent |This urgent|This dispatch|This GDPR|Customer account|You already|Unknown action)/.test(

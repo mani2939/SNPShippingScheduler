@@ -226,3 +226,10 @@ ALTER TABLE urgent_requests ADD CONSTRAINT urgent_requests_status_check
  CHECK (status IN ('pending','approved','rejected','cancelled'));
 
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS tiktok_id text;
+
+-- Keep only hashes of admin bearer tokens so logout can revoke them server-side.
+CREATE TABLE IF NOT EXISTS admin_sessions (
+ token_hash text PRIMARY KEY CHECK (token_hash ~ '^[a-f0-9]{64}$'),
+ expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS admin_sessions_expiry ON admin_sessions(expires_at);

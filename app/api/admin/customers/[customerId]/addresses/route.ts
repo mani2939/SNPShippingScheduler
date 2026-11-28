@@ -40,6 +40,7 @@ export async function POST(request: NextRequest, context: Context) {
     const addresses = await transaction(db => saveCustomerAddress(db, customerId, input));
     return NextResponse.json({ addresses }, { headers });
   } catch (error) {
+    if (error instanceof Error && ["Invalid request.", "Request is too large."].includes(error.message)) { return NextResponse.json({ error: error.message }, { status: 400 }); }
     const message = error instanceof Error ? error.message : "";
     if (message === "Customer account not found.") {
       return NextResponse.json({ error: "Customer not found." }, { status: 404, headers });

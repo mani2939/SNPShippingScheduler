@@ -141,6 +141,7 @@ export async function POST(request: NextRequest) {
         },
         { status: 409 },
       );
+    if (e instanceof Error && ["Invalid request.", "Request is too large."].includes(e.message)) { return NextResponse.json({ error: e.message }, { status: 400 }); }
     const message = e instanceof Error ? e.message : "";
     const safe =
       /^(Please enter|This day|This request|Request is too large)/.test(

@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
     const addresses = await transaction(db => saveCustomerAddress(db, customer.id, input));
     return NextResponse.json({ addresses }, { headers });
   } catch (error) {
+    if (error instanceof Error && ["Invalid request.", "Request is too large."].includes(error.message)) { return NextResponse.json({ error: error.message }, { status: 400 }); }
     const message = error instanceof Error ? error.message : "";
     if (/^(Check the |Choose |You can save |Request is too large)/.test(message)) {
       return NextResponse.json({ error: message }, { status: 400, headers });
