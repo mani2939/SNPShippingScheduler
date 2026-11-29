@@ -1580,3 +1580,16 @@ h1, h2, h3 { font-weight: 500; color: var(--ink); }
   .dispatch-booking .date-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dispatch-booking .date-status { font-size: 11px; }
 }
+
+.admin-workspace-controls { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: flex-end; }
+.admin-workspace-switcher { display: flex; align-items: center; gap: 10px; }
+.admin-workspace-switcher label { margin: 0; font-size: 11px; color: #788174; font-weight: 500; }
+.admin-workspace-switcher select { min-width: 155px; min-height: 39px; margin: 0; padding: 8px 32px 8px 12px; border: 1px solid #dde4d7; border-radius: 8px; background: #fff; color: #344b2c; font-size: 12px; }
+@media (max-width: 650px) {
+  .admin-topbar { flex-wrap: wrap; gap: 14px; }
+  .admin-workspace-controls { width: 100%; justify-content: space-between; gap: 10px; }
+  .admin-workspace-switcher { gap: 7px; }
+  .admin-workspace-switcher label { font-size: 10px; }
+  .admin-workspace-switcher select { min-width: 140px; font-size: 11px; padding-left: 9px; }
+  .oi-topbar { flex-wrap: wrap; gap: 12px; padding-top: 12px; padding-bottom: 12px; }
+}

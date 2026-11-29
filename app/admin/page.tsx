@@ -1,5 +1,6 @@
 "use client";
 import { groupBookingsByWeek } from "../../lib/booking-weeks";
+import AdminWorkspaceSwitcher from "./workspace-switcher";
 import CustomerDetails from "./customer-details";
 import CustomerAutocomplete from "../customer-autocomplete";
 import { OrderList, money } from "../orders";
@@ -293,9 +294,10 @@ export default function AdminPage() {
     <>
       <header className="header admin-topbar">
         <Brand />
-        <Link href="/" className="admin-link">
-          Customer view <ArrowUpRight size={16} />
-        </Link>
+        <div className="admin-workspace-controls">
+          {data && !login && <AdminWorkspaceSwitcher current="dispatch" disabled={busy} hasUnsavedChanges={!!(orderDate || orderItems || orderTotal || Object.keys(statusDraft).length || Object.keys(tracking).length || Object.keys(urgentDates).length)} />}
+          <Link href="/" className="admin-link">Customer view <ArrowUpRight size={16} /></Link>
+        </div>
       </header>
       <main className={data && !login ? "admin-main admin-dashboard" : "admin-main"}>
         {login ? (

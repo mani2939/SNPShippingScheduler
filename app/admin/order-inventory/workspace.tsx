@@ -27,6 +27,7 @@ import {
   paymentStatuses,
   deliveryStatuses,
 } from "../../../lib/inventory-calculations";
+import AdminWorkspaceSwitcher from "../workspace-switcher";
 import InventoryEditor from "./editor";
 import InventoryChart, { monthNames } from "./chart";
 import "./inventory.css";
@@ -361,7 +362,7 @@ export default function OrderInventory() {
       </aside>
       <main className="oi-main" aria-busy={loading}>
         <header className="oi-topbar">
-          <span>BUSINESS OVERVIEW</span>
+          <AdminWorkspaceSwitcher current="inventory" disabled={signingOut || opening} hasUnsavedChanges={!!editor} />
           <div>
             <span className="oi-admin-avatar">SP</span>
             <span>
