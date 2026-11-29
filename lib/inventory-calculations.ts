@@ -3,7 +3,6 @@ export type InventoryItemInput = {
   quantity: string;
   cost: string;
   selling: string;
-  vat: string;
 };
 export type InventoryItem = {
   description: string;
@@ -38,6 +37,15 @@ export function moneyInput(value: unknown, label: string) {
     throw Error(`Enter a valid ${label} with up to two decimal places.`);
   const [pounds, pence = ""] = value.split(".");
   return Number(pounds) * 100 + Number(pence.padEnd(2, "0"));
+}
+// Selling prices already include the standard 20% VAT: VAT is one sixth
+// of each quantity-adjusted line total, rounded to the nearest penny.
+export function automaticInventoryVAT(
+  sellingPence: number,
+  quantity: number,
+  enabled: boolean,
+) {
+  return enabled ? Math.round((sellingPence * quantity) / 6) : 0;
 }
 export function inventoryTotals(items: InventoryItem[]): InventoryTotals {
   const sums = items.reduce(
@@ -80,10 +88,13 @@ export function validateInventoryItems(
       quantity: Number(raw.quantity),
       cost_pence: moneyInput(raw.cost, "cost price"),
       selling_pence: moneyInput(raw.selling, "selling price"),
-      vat_pence: vatEnabled ? moneyInput(raw.vat, "VAT amount") : 0,
+      vat_pence: 0,
     };
-    if (item.vat_pence > item.selling_pence * item.quantity)
-      throw Error("Enter a VAT amount no greater than that row's sales total.");
+    item.vat_pence = automaticInventoryVAT(
+      item.selling_pence,
+      item.quantity,
+      vatEnabled,
+    );
     return item;
   });
   const totals = inventoryTotals(items);

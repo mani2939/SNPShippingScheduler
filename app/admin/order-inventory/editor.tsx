@@ -5,6 +5,8 @@ import InventoryCustomerPicker from "./customer-picker";
 import {
   inventoryMoney as money,
   inventoryTotals,
+  automaticInventoryVAT,
+  moneyInput,
   validateInventoryItems,
   paymentStatuses,
   deliveryStatuses,
@@ -18,7 +20,6 @@ const blankItem = (): InventoryItemInput & { key: string } => ({
   quantity: "1",
   cost: "",
   selling: "",
-  vat: "0.00",
 });
 const pounds = (pence: number) => (pence / 100).toFixed(2);
 export default function InventoryEditor({
@@ -49,7 +50,6 @@ export default function InventoryEditor({
           quantity: String(item.quantity),
           cost: pounds(item.cost_pence),
           selling: pounds(item.selling_pence),
-          vat: pounds(item.vat_pence),
         }))
       : [blankItem()],
   );
@@ -205,7 +205,7 @@ export default function InventoryEditor({
                   <strong>VAT applies to this order</strong>
                   <small>
                     {vat
-                      ? "Selling prices include VAT. Enter the total VAT amount for each item row."
+                      ? "20% VAT is calculated automatically from VAT-inclusive selling prices, rounded per item row."
                       : "Optional — VAT is £0 while switched off."}
                   </small>
                 </span>
@@ -228,7 +228,7 @@ export default function InventoryEditor({
               <span>Cost / unit</span>
               <span>Sell / unit{vat ? " (inc. VAT)" : ""}</span>
               <span>Qty</span>
-              <span>VAT / row</span>
+              <span>VAT / row (auto)</span>
               <span>Sales total</span>
               <span />
             </div>
@@ -236,6 +236,16 @@ export default function InventoryEditor({
               {items.map((item, index) => {
                 const rowTotal =
                   Number(item.selling) * Number(item.quantity) * 100;
+                let rowVAT = 0;
+                try {
+                  rowVAT = automaticInventoryVAT(
+                    moneyInput(item.selling, "selling price"),
+                    Number(item.quantity) || 0,
+                    vat,
+                  );
+                } catch {
+                  /* Show zero until a valid price is entered. */
+                }
                 return (
                   <div className="oi-item-row" key={item.key}>
                     <div>
@@ -335,17 +345,11 @@ export default function InventoryEditor({
                       <input
                         id={`vat-${item.key}`}
                         aria-label={`Item ${index + 1} total VAT amount in pounds`}
-                        disabled={!vat}
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        max="999999.99"
-                        step="0.01"
-                        required={vat}
-                        value={vat ? item.vat : "0.00"}
-                        onChange={(event) =>
-                          change(item.key, "vat", event.target.value)
-                        }
+                        readOnly
+                        aria-readonly="true"
+                        title="Calculated automatically at 20% from the VAT-inclusive row total"
+                        type="text"
+                        value={pounds(rowVAT)}
                       />
                     </div>
                     <div className="oi-row-total">

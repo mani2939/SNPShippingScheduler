@@ -8,6 +8,7 @@ import {
   inventoryTotals,
   validateInventoryItems,
   moneyInput,
+  automaticInventoryVAT,
 } from "../lib/inventory-calculations.ts";
 import {
   saveInventoryOrder,
@@ -64,8 +65,8 @@ test("inventory money and quantities use exact pence and VAT is optional per ord
   assert.deepEqual(inventoryTotals(validateInventoryItems([row], true)), {
     sales_pence: 6100,
     cogs_pence: 2050,
-    vat_pence: 1000,
-    profit_pence: 3050,
+    vat_pence: 1017,
+    profit_pence: 3033,
     item_count: 2,
   });
   assert.equal(
@@ -97,10 +98,18 @@ test("inventory money and quantities use exact pence and VAT is optional per ord
       () => validateInventoryItems([{ ...row, quantity }], false),
       /quantity/,
     );
-  assert.throws(
-    () => validateInventoryItems([{ ...row, vat: "62" }], true),
-    /VAT amount/,
+  assert.equal(
+    validateInventoryItems([{ ...row, vat: "999999" }], true)[0].vat_pence,
+    1017,
   );
+  assert.equal(
+    validateInventoryItems([{ ...row, vat: undefined }], true)[0].vat_pence,
+    1017,
+  );
+  assert.equal(automaticInventoryVAT(12000, 1, true), 2000);
+  assert.equal(automaticInventoryVAT(3000, 2, true), 1000);
+  assert.equal(automaticInventoryVAT(3, 2, true), 1); // Round after multiplying quantity.
+  assert.equal(automaticInventoryVAT(12000, 1, false), 0);
   assert.throws(() => validateInventoryItems([], false));
   assert.throws(() => validateInventoryItems(Array(101).fill(row), false));
 });
@@ -116,7 +125,7 @@ test("orders persist items, recompute totals, handle retries and protect concurr
     });
     assert(created);
     assert.equal(created.sales_pence, 6100);
-    assert.equal(created.profit_pence, 3050);
+    assert.equal(created.profit_pence, 3033);
     assert.equal(created.items[0].cost_pence, 1025);
     assert.equal((await f.save(fields))?.id, created.id);
     await assert.rejects(
@@ -187,8 +196,8 @@ test("reports reconcile month/year totals, filters and cancellations without cha
     assert.equal(all.lifetime.unpaid_count, 1);
     assert.equal(all.lifetime.sales_pence, 18300);
     assert.equal(all.lifetime.cogs_pence, 6150);
-    assert.equal(all.lifetime.vat_pence, 2000);
-    assert.equal(all.lifetime.profit_pence, 10150);
+    assert.equal(all.lifetime.vat_pence, 2034);
+    assert.equal(all.lifetime.profit_pence, 10116);
     const november = await inventoryData(
       f.db,
       inventoryFilters(new URLSearchParams("year=2026&month=11")),
@@ -197,7 +206,7 @@ test("reports reconcile month/year totals, filters and cancellations without cha
     assert.equal(november.summary.sales_pence, 6100);
     assert.equal(november.monthly.length, 12);
     assert.equal(november.monthly[9].sales_pence, 6100);
-    assert.equal(november.monthly[10].vat_pence, 1000);
+    assert.equal(november.monthly[10].vat_pence, 1017);
     assert.equal(november.topCustomers.length, 1);
     assert.equal(november.topCustomers[0].order_count, 1);
     const search = await inventoryData(

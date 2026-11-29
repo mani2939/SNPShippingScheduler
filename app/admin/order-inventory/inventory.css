@@ -1350,3 +1350,5 @@
     transition: none;
   }
 }
+
+.oi-item-row input[readonly] { background: #f4f7ed; color: #5d754b; cursor: default; }
