@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 const base = new URL(process.argv[2] || "http://127.0.0.1:3006").origin;
 const uuid = "11111111-1111-4111-8111-111111111111";
-const paths = ["/api/admin", "/api/availability", "/api/customer/bookings", "/api/customer/orders",
+const paths = ["/api/admin/inventory", "/api/admin/inventory/customers", `/api/admin/inventory/${uuid}`, "/api/admin", "/api/availability", "/api/customer/bookings", "/api/customer/orders",
   "/api/customer/addresses", "/api/customer/profile", `/api/admin/customers/${uuid}`,
   `/api/admin/customers/${uuid}/addresses`, `/api/orders/${uuid}/photos`,
   `/api/orders/${uuid}/photos/${uuid}`, "/api/cron/photo-retention"];
@@ -22,7 +22,7 @@ for (const path of paths) await denied(path,{},401);
 for (const path of ["/api/admin", "/api/availability", `/api/orders/${uuid}/photos`]) {
   await denied(path,{headers:{Cookie:"snp_admin=forged.invalid; snp_customer=invalid"}},401);
 }
-const mutationPaths = ["/api/admin","/api/customer","/api/bookings","/api/urgent","/api/gdpr",
+const mutationPaths = ["/api/admin/inventory", "/api/admin","/api/customer","/api/bookings","/api/urgent","/api/gdpr",
   "/api/customer/addresses","/api/customer/profile","/api/customer/cancellations",
   `/api/admin/customers/${uuid}`,`/api/admin/customers/${uuid}/addresses`,`/api/orders/${uuid}/photos`];
 for (const path of mutationPaths) {

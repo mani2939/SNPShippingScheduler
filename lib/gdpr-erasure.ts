@@ -46,6 +46,8 @@ async function removeCustomerRecords(db: ErasureDB, customer: { id: string; name
   await db.query("DELETE FROM customer_tokens WHERE customer_id=$1", [customer.id]);
   await db.query("DELETE FROM rate_limits WHERE key=$1", ["customer-mail:" + tokenHash(customer.email)]);
   await db.query("UPDATE gdpr_erasure_requests SET status='completed',completed_at=now(),customer_id=NULL WHERE customer_id=$1 AND status='pending'", [customer.id]);
+  // Retain financial figures while removing the deleted account's identity.
+  await db.query("UPDATE inventory_orders SET customer_id=NULL,customer_name='Deleted customer',version=version+1,updated_at=now() WHERE customer_id=$1", [customer.id]);
   await db.query("DELETE FROM customers WHERE id=$1", [customer.id]);
   return { bookingCount: bookingIds.length, email: customer.email, name: customer.name };
 }

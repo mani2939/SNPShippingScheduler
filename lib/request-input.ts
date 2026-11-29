@@ -1,8 +1,8 @@
 export const maxJSONBytes = 4096;
 
 // Bound bytes while streaming; Content-Length may be absent or untrustworthy.
-export async function smallJSON(request: Request): Promise<Record<string, any>> {
-  if (Number(request.headers.get("content-length")) > maxJSONBytes) {
+export async function smallJSON(request: Request, limit = maxJSONBytes): Promise<Record<string, any>> {
+  if (Number(request.headers.get("content-length")) > limit) {
     await request.body?.cancel();
     throw Error("Request is too large.");
   }
@@ -15,7 +15,7 @@ export async function smallJSON(request: Request): Promise<Record<string, any>> 
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > maxJSONBytes) {
+      if (size > limit) {
         await reader.cancel();
         throw Error("Request is too large.");
       }

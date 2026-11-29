@@ -1,0 +1,291 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { PGlite } from "@electric-sql/pglite";
+import type { CustomerDB } from "../lib/customer-store.ts";
+import {
+  inventoryTotals,
+  validateInventoryItems,
+  moneyInput,
+} from "../lib/inventory-calculations.ts";
+import {
+  saveInventoryOrder,
+  inventoryData,
+  inventoryFilters,
+  inventoryDetail,
+} from "../lib/inventory-store.ts";
+import { deleteCustomerByAdmin } from "../lib/gdpr-erasure.ts";
+const row = {
+  description: "Necklace",
+  quantity: "2",
+  cost: "10.25",
+  selling: "30.50",
+  vat: "10.00",
+};
+const input = () => ({
+  requestId: randomUUID(),
+  date: "2026-11-29",
+  customerName: "Test Customer",
+  vatEnabled: true,
+  paymentStatus: "paid",
+  deliveryStatus: "unfulfilled",
+  items: [row],
+});
+async function fixture() {
+  const pg = new PGlite();
+  await pg.exec(
+    await readFile(new URL("../lib/schema.sql", import.meta.url), "utf8"),
+  );
+  const db = {
+    query: async (sql: string, values?: unknown[]) => {
+      const result = await pg.query(sql, values);
+      return { ...result, rowCount: result.affectedRows };
+    },
+  } as unknown as CustomerDB;
+  async function tx<T>(fn: (db: CustomerDB) => Promise<T>) {
+    await pg.exec("BEGIN");
+    try {
+      const value = await fn(db);
+      await pg.exec("COMMIT");
+      return value;
+    } catch (error) {
+      await pg.exec("ROLLBACK");
+      throw error;
+    }
+  }
+  const save = (value: Record<string, unknown>) =>
+    tx((db) => saveInventoryOrder(db, value));
+  return { pg, db, save, tx };
+}
+
+test("inventory money and quantities use exact pence and VAT is optional per order", () => {
+  assert.equal(moneyInput("10.29", "price"), 1029);
+  assert.deepEqual(inventoryTotals(validateInventoryItems([row], true)), {
+    sales_pence: 6100,
+    cogs_pence: 2050,
+    vat_pence: 1000,
+    profit_pence: 3050,
+    item_count: 2,
+  });
+  assert.equal(
+    inventoryTotals(validateInventoryItems([row], false)).profit_pence,
+    4050,
+  );
+  assert.equal(
+    inventoryTotals(
+      validateInventoryItems([{ ...row, vat: "malicious" }], false),
+    ).vat_pence,
+    0,
+  );
+  assert.equal(
+    inventoryTotals(
+      validateInventoryItems(
+        [{ ...row, cost: "31", selling: "20", vat: "0" }],
+        false,
+      ),
+    ).profit_pence,
+    -2200,
+  );
+  for (const cost of ["-1", "1.001", "1e3", "Infinity", "", 100])
+    assert.throws(
+      () => validateInventoryItems([{ ...row, cost }], false),
+      /Enter /,
+    );
+  for (const quantity of ["0", "1.5", "-1", "10000", 2])
+    assert.throws(
+      () => validateInventoryItems([{ ...row, quantity }], false),
+      /quantity/,
+    );
+  assert.throws(
+    () => validateInventoryItems([{ ...row, vat: "62" }], true),
+    /VAT amount/,
+  );
+  assert.throws(() => validateInventoryItems([], false));
+  assert.throws(() => validateInventoryItems(Array(101).fill(row), false));
+});
+
+test("orders persist items, recompute totals, handle retries and protect concurrent edits", async () => {
+  const f = await fixture();
+  try {
+    const fields = input();
+    const created = await f.save({
+      ...fields,
+      sales_pence: 1,
+      profit_pence: 999999,
+    });
+    assert(created);
+    assert.equal(created.sales_pence, 6100);
+    assert.equal(created.profit_pence, 3050);
+    assert.equal(created.items[0].cost_pence, 1025);
+    assert.equal((await f.save(fields))?.id, created.id);
+    await assert.rejects(
+      f.save({ ...fields, customerName: "Changed retry" }),
+      /request changed/,
+    );
+    assert.equal(
+      (await f.db.query("SELECT count(*)::int AS count FROM inventory_orders"))
+        .rows[0].count,
+      1,
+    );
+    const updated = await f.save({
+      ...fields,
+      id: created.id,
+      version: created.version,
+      vatEnabled: false,
+      items: [{ ...row, quantity: "3" }],
+    });
+    assert(updated);
+    assert.equal(updated.version, 2);
+    assert.equal(updated.vat_pence, 0);
+    assert.equal(updated.sales_pence, 9150);
+    await assert.rejects(
+      f.save({ ...fields, id: created.id, version: 1 }),
+      /changed in another window/,
+    );
+    assert.equal(
+      (await inventoryDetail(f.db, created.id))?.items[0].quantity,
+      3,
+    );
+    await assert.rejects(
+      f.save({
+        ...fields,
+        id: created.id,
+        version: 2,
+        items: [{ ...row, cost: "bad" }],
+      }),
+      /Enter /,
+    );
+    assert.equal((await inventoryDetail(f.db, created.id))?.version, 2);
+    assert.equal(await inventoryDetail(f.db, randomUUID()), undefined);
+    assert.equal(await inventoryDetail(f.db, "bad"), undefined);
+  } finally {
+    await f.pg.close();
+  }
+});
+
+test("reports reconcile month/year totals, filters and cancellations without changing dispatch orders", async () => {
+  const f = await fixture();
+  try {
+    await f.save(input());
+    await f.save({
+      ...input(),
+      date: "2026-10-05",
+      customerName: "Other Customer",
+      vatEnabled: false,
+      paymentStatus: "unpaid",
+    });
+    await f.save({ ...input(), date: "2025-11-02" });
+    await f.save({ ...input(), deliveryStatus: "cancelled" });
+    const all = await inventoryData(
+      f.db,
+      inventoryFilters(new URLSearchParams("year=all")),
+    );
+    assert.equal(all.total, 4);
+    assert.equal(all.lifetime.order_count, 3);
+    assert.equal(all.lifetime.cancelled_count, 1);
+    assert.equal(all.lifetime.unpaid_count, 1);
+    assert.equal(all.lifetime.sales_pence, 18300);
+    assert.equal(all.lifetime.cogs_pence, 6150);
+    assert.equal(all.lifetime.vat_pence, 2000);
+    assert.equal(all.lifetime.profit_pence, 10150);
+    const november = await inventoryData(
+      f.db,
+      inventoryFilters(new URLSearchParams("year=2026&month=11")),
+    );
+    assert.equal(november.total, 2);
+    assert.equal(november.summary.sales_pence, 6100);
+    assert.equal(november.monthly.length, 12);
+    assert.equal(november.monthly[9].sales_pence, 6100);
+    assert.equal(november.monthly[10].vat_pence, 1000);
+    assert.equal(november.topCustomers.length, 1);
+    assert.equal(november.topCustomers[0].order_count, 1);
+    const search = await inventoryData(
+      f.db,
+      inventoryFilters(new URLSearchParams("year=2026&search=other")),
+    );
+    assert.equal(search.orders[0].customer_name, "Other Customer");
+    assert.equal(search.summary.unpaid_count, 1);
+    const cancelled = await inventoryData(
+      f.db,
+      inventoryFilters(new URLSearchParams("year=2026&status=cancelled")),
+    );
+    assert.equal(cancelled.total, 1);
+    assert.equal(cancelled.summary.sales_pence, 0);
+    assert.equal(
+      (await f.db.query("SELECT count(*)::int AS count FROM customer_orders"))
+        .rows[0].count,
+      0,
+    );
+  } finally {
+    await f.pg.close();
+  }
+});
+
+test("registered customer names come from accounts and erasure anonymises retained financial orders", async () => {
+  const f = await fixture();
+  try {
+    const id = randomUUID();
+    await f.db.query(
+      "INSERT INTO customers(id,name,email,password_hash) VALUES($1,'Account Customer','inventory@example.com','secret')",
+      [id],
+    );
+    const order = await f.save({
+      ...input(),
+      customerId: id,
+      customerName: "Untrusted override",
+    });
+    assert(order);
+    assert.equal(order.customer_name, "Account Customer");
+    await f.tx((db) => deleteCustomerByAdmin(db, id));
+    const retained = await inventoryDetail(f.db, order.id);
+    assert(retained);
+    assert.equal(retained.customer_name, "Deleted customer");
+    assert.equal(retained.customer_id, null);
+    assert.equal(retained.sales_pence, 6100);
+    await assert.rejects(
+      f.save({ ...input(), customerId: id }),
+      /existing customer/,
+    );
+  } finally {
+    await f.pg.close();
+  }
+});
+
+test("inventory filters reject malformed input and order lists paginate at twenty rows", async () => {
+  for (const query of [
+    "year=2026&month=13",
+    "year=all&month=1",
+    "year=1900",
+    "page=-1",
+    "page=10000",
+    "status=forged",
+  ])
+    assert.throws(
+      () => inventoryFilters(new URLSearchParams(query)),
+      /Choose /,
+    );
+  const f = await fixture();
+  try {
+    for (let i = 0; i < 22; i++)
+      await f.save({ ...input(), customerName: `Customer ${i}` });
+    const first = await inventoryData(
+        f.db,
+        inventoryFilters(new URLSearchParams("year=2026")),
+      ),
+      second = await inventoryData(
+        f.db,
+        inventoryFilters(new URLSearchParams("year=2026&page=1")),
+      );
+    assert.equal(first.orders.length, 20);
+    assert.equal(second.orders.length, 2);
+    assert.equal(first.total, 22);
+    assert(
+      !first.orders.some((order) =>
+        second.orders.some((other) => order.id === other.id),
+      ),
+    );
+  } finally {
+    await f.pg.close();
+  }
+});

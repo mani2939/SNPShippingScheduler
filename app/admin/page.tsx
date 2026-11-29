@@ -40,6 +40,7 @@ type Data = {
   connections: { email: boolean; whatsapp: boolean };
 };
 export default function AdminPage() {
+  const [module, setModule] = useState("dispatch");
   const [currentTime, setCurrentTime] = useState(() => new Date());
   const [statusDraft, setStatusDraft] = useState<Record<string, BookingStatus>>({});
   const [tracking, setTracking] = useState<Record<string, string>>({});
@@ -87,6 +88,7 @@ export default function AdminPage() {
     }
   }
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("module") === "inventory") setModule("inventory");
     void load();
   }, []);
   async function act(body: object, success = "Changes saved.") {
@@ -109,6 +111,10 @@ export default function AdminPage() {
       }
       if ((body as { action?: string }).action === "order_create") { setOrderDate(""); setOrderTotal(""); setOrderItems(""); }
       setPassword("");
+      if ((body as { action?: string }).action === "login" && module === "inventory") {
+        window.location.assign("/admin/order-inventory");
+        return;
+      }
       setMessage(d.contactEmail ? `${success} Confirmation email was ${d.emailStatus}; contact ${d.contactEmail} separately.` : d.emailStatus && d.emailStatus !== "sent" ? `${success} Customer email: ${d.emailStatus}. Check notification settings and retry where available.` : success);
       await load();
       setStatusDraft({});
@@ -302,7 +308,12 @@ export default function AdminPage() {
           >
             <div className="eyebrow">ADMIN PORTAL</div>
             <h1>Welcome back.</h1>
-            <p className="muted">Sign in to manage your dispatch schedule.</p>
+            <p className="muted">Choose your workspace and sign in.</p>
+            <label htmlFor="admin-module">Workspace</label>
+            <select id="admin-module" value={module} disabled={busy} onChange={event => setModule(event.target.value)}>
+              <option value="dispatch">Dispatch</option>
+              <option value="inventory">Order Inventory</option>
+            </select>
             <label htmlFor="username">Username</label>
             <input
               id="username"
@@ -365,6 +376,7 @@ export default function AdminPage() {
                 </div>
                 <div className="admin-side-group">
                   <span className="admin-side-label">SYSTEM</span>
+                  <Link href="/admin/order-inventory"><Package size={18}/><span>Order Inventory</span></Link>
                   <button type="button" aria-pressed={tab === "settings"} onClick={() => setTab("settings")}><Settings2 size={18} /><span>Settings</span></button>
                   <Link href="/"><ArrowUpRight size={18}/><span>Customer view</span></Link>
                   {!data.demo && <button type="button" disabled={busy} onClick={()=>void act({action:"logout"},"")}><LogOut size={18}/><span>Sign out</span></button>}

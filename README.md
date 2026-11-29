@@ -189,3 +189,19 @@ The authenticated maintenance endpoint also accepts `?verify=1` for a live Blob 
 ### Urgent approvals on full dates
 
 Admin → Urgent requests → Approve & confirm can approve a full date. The service first uses an available regular place; otherwise it assigns a distinct `urgent-N` place for that date, protected by the shared date transaction lock and existing unique slot index. Extra places are restricted to urgent bookings by a database constraint and are never added to the public calendar or global settings. Normal booking dates, closed places, capacity and one-active-booking-per-customer rules remain enforced. Admin booking rows and business notifications label overflow places as **Urgent extra place N**. Migration `0011_urgent_overflow_slots.sql` runs automatically during the Vercel build; it preserves existing bookings and settings.
+
+## Order Inventory admin workspace
+
+At `/admin`, choose **Dispatch** or **Order Inventory** before signing in with the existing admin credentials. Order Inventory is also available at `/admin/order-inventory` for signed-in admins.
+
+- **Dashboard:** all-time sales, COGS, VAT and net profit; an annual sales/COGS chart; a twelve-month reconciliation table.
+- **Orders:** create and edit multi-item orders, link registered customers using autocomplete or enter a manual customer name, update payment/delivery statuses, and search/filter by order number, customer, year, month and delivery status. Lists use twenty-order pages.
+- **Analytics:** filtered financial metrics, average order value, margin, units, customer rankings and paid/unpaid order counts. The annual trend chart uses the full selected year.
+
+All monetary inputs are GBP. Cost and selling prices are **per unit**. **VAT is optional per order and off by default.** When enabled, selling prices include VAT and VAT is entered as the **total VAT for each row**, not per unit or a percentage. With VAT off, the server stores zero VAT regardless of any submitted VAT values.
+
+`Sales = Σ(unit selling price × quantity)`; `COGS = Σ(unit cost × quantity)`; `Net profit = Sales − VAT − COGS`. Net profit is before overheads, payment fees, shipping costs and other expenses. Recorded paid and unpaid orders both contribute to sales; the metrics do not represent cash received. Cancelled orders remain visible but are excluded from financial totals and units.
+
+The workspace uses separate `inventory_orders` and `inventory_order_items` tables and does not create dispatch reservations or customer-facing dispatch order records. Migration 0017 installs these tables. Financial calculations use integer pence and are recomputed by the server. Creation retries are idempotent and edits check a version to prevent overwriting another admin's changes. API requests require the existing admin session; writes also require a matching Origin and have a streamed 128 KiB body limit for up to 100 item rows. Other JSON endpoints keep their existing 4 KiB default.
+
+Deleting a linked customer through the existing account-erasure/admin-deletion workflows anonymises that customer's inventory order names and removes the account link while retaining financial figures. Manually named orders are not linked to customer accounts and can be edited separately.
