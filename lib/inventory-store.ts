@@ -1,3 +1,7 @@
+import {
+  inventoryAccount,
+  type InventoryAccount,
+} from "./inventory-accounts.ts";
 import { randomUUID, createHash } from "node:crypto";
 import type { CustomerDB } from "./customer-store.ts";
 import {
@@ -13,6 +17,7 @@ export const inventoryUUID = (value: unknown): value is string =>
   /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 export type InventoryOrder = InventoryTotals & {
   id: string;
+  account: InventoryAccount;
   number: number;
   customer_id: string | null;
   customer_name: string;
@@ -42,6 +47,7 @@ export type InventoryCustomer = {
   profit_pence: number;
 };
 export type InventoryData = {
+  account: InventoryAccount;
   orders: InventoryOrder[];
   total: number;
   page: number;
@@ -72,14 +78,19 @@ function numeric<T>(row: Record<string, unknown>): T {
   return result as T;
 }
 const columns =
-  "id,number,customer_id,customer_name,order_date::text,vat_enabled,payment_status,delivery_status,sales_pence,cogs_pence,vat_pence,(sales_pence-vat_pence-cogs_pence) AS profit_pence,item_count,version,created_at,updated_at";
+  "id,account,number,customer_id,customer_name,order_date::text,vat_enabled,payment_status,delivery_status,sales_pence,cogs_pence,vat_pence,(sales_pence-vat_pence-cogs_pence) AS profit_pence,item_count,version,created_at,updated_at";
 export async function inventoryDetail(
   db: CustomerDB,
   id: string,
+  account: InventoryAccount,
 ): Promise<InventoryDetail | undefined> {
+  inventoryAccount(account);
   if (!inventoryUUID(id)) return undefined;
   const row = (
-    await db.query(`SELECT ${columns} FROM inventory_orders WHERE id=$1`, [id])
+    await db.query(
+      `SELECT ${columns} FROM inventory_orders WHERE id=$1 AND account=$2`,
+      [id, account],
+    )
   ).rows[0];
   if (!row) return undefined;
   const items = (
@@ -91,6 +102,7 @@ export async function inventoryDetail(
   return { ...numeric<InventoryOrder>(row), items };
 }
 export function inventoryFilters(params: URLSearchParams) {
+  const account = inventoryAccount(params.get("account"));
   const rawYear = params.get("year") || "all",
     rawMonth = params.get("month") || "all",
     rawPage = params.get("page") || "0";
@@ -113,6 +125,7 @@ export function inventoryFilters(params: URLSearchParams) {
   if (status !== "all" && !Object.hasOwn(deliveryStatuses, status))
     throw Error("Choose a valid delivery status.");
   return {
+    account,
     year: rawYear === "all" ? null : Number(rawYear),
     month: rawMonth === "all" ? null : Number(rawMonth),
     page: Number(rawPage),
@@ -133,11 +146,18 @@ export async function inventoryData(
   db: CustomerDB,
   filter: ReturnType<typeof inventoryFilters>,
 ): Promise<InventoryData> {
-  const where = `WHERE ($1::int IS NULL OR (order_date>=make_date($1,1,1) AND order_date<make_date($1+1,1,1)))
+  inventoryAccount(filter.account);
+  const where = `WHERE account=$5 AND ($1::int IS NULL OR (order_date>=make_date($1,1,1) AND order_date<make_date($1+1,1,1)))
     AND ($2::int IS NULL OR EXTRACT(MONTH FROM order_date)=$2)
     AND ($3='' OR strpos(lower(customer_name||' '||number::text),lower($3))>0)
     AND ($4='all' OR delivery_status=$4)`;
-  const values = [filter.year, filter.month, filter.search, filter.status];
+  const values = [
+    filter.year,
+    filter.month,
+    filter.search,
+    filter.status,
+    filter.account,
+  ];
   const reportYear =
     filter.year ||
     Number(
@@ -148,7 +168,7 @@ export async function inventoryData(
     );
   // These reads share one repeatable-read transaction and its single connection.
   const orders = await db.query(
-    `SELECT ${columns} FROM inventory_orders ${where} ORDER BY order_date DESC,number DESC LIMIT 20 OFFSET $5`,
+    `SELECT ${columns} FROM inventory_orders ${where} ORDER BY order_date DESC,number DESC LIMIT 20 OFFSET $6`,
     [...values, filter.page * 20],
   );
   const total = await db.query(
@@ -159,17 +179,21 @@ export async function inventoryData(
     `SELECT ${summarySQL} FROM inventory_orders ${where}`,
     values,
   );
-  const lifetime = await db.query(`SELECT ${summarySQL} FROM inventory_orders`);
+  const lifetime = await db.query(
+    `SELECT ${summarySQL} FROM inventory_orders WHERE account=$1`,
+    [filter.account],
+  );
   const monthly = await db.query(
-    `SELECT EXTRACT(MONTH FROM order_date)::int AS month,${summarySQL} FROM inventory_orders WHERE order_date>=make_date($1,1,1) AND order_date<make_date($1+1,1,1) GROUP BY 1 ORDER BY 1`,
-    [reportYear],
+    `SELECT EXTRACT(MONTH FROM order_date)::int AS month,${summarySQL} FROM inventory_orders WHERE account=$2 AND order_date>=make_date($1,1,1) AND order_date<make_date($1+1,1,1) GROUP BY 1 ORDER BY 1`,
+    [reportYear, filter.account],
   );
   const top = await db.query(
     `SELECT MIN(customer_name) AS name,count(*) AS order_count,SUM(sales_pence) AS sales_pence,SUM(sales_pence-vat_pence-cogs_pence) AS profit_pence FROM inventory_orders ${where} AND delivery_status<>'cancelled' GROUP BY COALESCE(customer_id::text,lower(customer_name)) ORDER BY sales_pence DESC,name LIMIT 10`,
     values,
   );
   const years = await db.query(
-    "SELECT DISTINCT EXTRACT(YEAR FROM order_date)::int AS year FROM inventory_orders ORDER BY year DESC",
+    "SELECT DISTINCT EXTRACT(YEAR FROM order_date)::int AS year FROM inventory_orders WHERE account=$1 ORDER BY year DESC",
+    [filter.account],
   );
   const zero = {
     sales_pence: 0,
@@ -180,6 +204,7 @@ export async function inventoryData(
     order_count: 0,
   };
   return {
+    account: filter.account,
     orders: orders.rows.map((row) => numeric<InventoryOrder>(row)),
     total: Number(total.rows[0].total),
     page: filter.page,
@@ -201,6 +226,7 @@ export async function saveInventoryOrder(
   db: CustomerDB,
   input: Record<string, unknown>,
 ) {
+  const account = inventoryAccount(input.account);
   if (!inventoryUUID(input.requestId))
     throw Error("Enter a valid order request.");
   const id = input.id;
@@ -229,6 +255,8 @@ export async function saveInventoryOrder(
   let customerId: string | null = null,
     customerName: string;
   if (input.customerId) {
+    if (account !== "snp")
+      throw Error("Choose a customer from this business account.");
     if (!inventoryUUID(input.customerId))
       throw Error("Choose a valid customer.");
     const customer = (
@@ -264,13 +292,13 @@ export async function saveInventoryOrder(
     .digest("hex");
   // One lock per request makes retries idempotent even during concurrent requests.
   await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
-    "inventory:" + input.requestId,
+    "inventory:" + account + ":" + input.requestId,
   ]);
   if (!id) {
     const existing = (
       await db.query(
-        "SELECT id,request_hash FROM inventory_orders WHERE request_id=$1",
-        [input.requestId],
+        "SELECT id,request_hash FROM inventory_orders WHERE request_id=$1 AND account=$2",
+        [input.requestId, account],
       )
     ).rows[0];
     if (existing) {
@@ -278,7 +306,7 @@ export async function saveInventoryOrder(
         throw Error(
           "This order request changed. Reload orders before creating another order.",
         );
-      return inventoryDetail(db, existing.id);
+      return inventoryDetail(db, existing.id, account);
     }
   }
   const orderId = id || randomUUID();
@@ -300,8 +328,8 @@ export async function saveInventoryOrder(
       throw Error("Choose a valid order version.");
     const current = (
       await db.query(
-        "SELECT version FROM inventory_orders WHERE id=$1 FOR UPDATE",
-        [id],
+        "SELECT version FROM inventory_orders WHERE id=$1 AND account=$2 FOR UPDATE",
+        [id, account],
       )
     ).rows[0];
     if (!current) throw Error("Order not found.");
@@ -310,15 +338,23 @@ export async function saveInventoryOrder(
         "This order changed in another window. Close it and reopen before editing.",
       );
     await db.query(
-      `UPDATE inventory_orders SET customer_id=$2,customer_name=$3,order_date=$4,vat_enabled=$5,payment_status=$6,delivery_status=$7,sales_pence=$8,cogs_pence=$9,vat_pence=$10,item_count=$11,version=version+1,updated_at=now() WHERE id=$1`,
-      params,
+      `UPDATE inventory_orders SET customer_id=$2,customer_name=$3,order_date=$4,vat_enabled=$5,payment_status=$6,delivery_status=$7,sales_pence=$8,cogs_pence=$9,vat_pence=$10,item_count=$11,version=version+1,updated_at=now() WHERE id=$1 AND account=$12`,
+      [...params, account],
     );
     await db.query("DELETE FROM inventory_order_items WHERE order_id=$1", [id]);
-  } else
+  } else {
+    const counter = (
+      await db.query(
+        "UPDATE inventory_accounts SET next_order_number=next_order_number+1 WHERE id=$1 RETURNING next_order_number-1 AS number",
+        [account],
+      )
+    ).rows[0];
+    if (!counter) throw Error("Choose a valid business account.");
     await db.query(
-      `INSERT INTO inventory_orders(id,customer_id,customer_name,order_date,vat_enabled,payment_status,delivery_status,sales_pence,cogs_pence,vat_pence,item_count,request_id,request_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-      [...params, input.requestId, requestHash],
+      `INSERT INTO inventory_orders(id,customer_id,customer_name,order_date,vat_enabled,payment_status,delivery_status,sales_pence,cogs_pence,vat_pence,item_count,request_id,request_hash,account,number) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      [...params, input.requestId, requestHash, account, counter.number],
     );
+  }
   for (const [position, item] of items.entries())
     await db.query(
       "INSERT INTO inventory_order_items(id,order_id,position,description,quantity,cost_pence,selling_pence,vat_pence) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
@@ -333,5 +369,5 @@ export async function saveInventoryOrder(
         item.vat_pence,
       ],
     );
-  return inventoryDetail(db, orderId);
+  return inventoryDetail(db, orderId, account);
 }

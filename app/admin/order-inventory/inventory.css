@@ -1352,3 +1352,10 @@
 }
 
 .oi-item-row input[readonly] { background: #f4f7ed; color: #5d754b; cursor: default; }
+
+.oi-account-bar { display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;background:#eaf1df;border:1px solid #d9e4cb;border-radius:12px;margin-bottom:24px; }
+.oi-account-bar>div { display:flex;align-items:center;gap:12px; }
+.oi-account-bar label { margin:0;font-size:11px;font-weight:600;color:#526846; }
+.oi-account-bar select { min-width:190px;background:#fff; }
+.oi-account-bar>span { font-size:10px;color:#788b66; }
+@media(max-width:700px){ .oi-account-bar{align-items:flex-start;flex-direction:column;gap:9px;padding:14px;} .oi-account-bar>div{width:100%;justify-content:space-between;} .oi-account-bar select{min-width:160px;} }

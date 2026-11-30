@@ -1,4 +1,10 @@
 "use client";
+import {
+  inventoryAccounts,
+  inventoryAccount,
+  inventoryOrderNumber,
+  type InventoryAccount,
+} from "../../../lib/inventory-accounts";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -39,7 +45,7 @@ const currentYear = () =>
       year: "numeric",
     }).format(new Date()),
   );
-const orderNumber = (number: number) => `OI#${String(number).padStart(5, "0")}`;
+
 function shortDate(date: string) {
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
@@ -55,8 +61,26 @@ function margin(summary: InventorySummary) {
     : "—";
 }
 export default function OrderInventory() {
+  const [account, setAccount] = useState<InventoryAccount>("snp");
+  const [accountReady, setAccountReady] = useState(false);
+  const [editorSaving, setEditorSaving] = useState(false);
+  const orderNumber = (number: number) => inventoryOrderNumber(number, account);
+  useEffect(() => {
+    let chosen: InventoryAccount = "snp";
+    try {
+      chosen = inventoryAccount(
+        new URLSearchParams(window.location.search).get("account") ||
+          localStorage.getItem("snp_inventory_account") ||
+          "snp",
+      );
+    } catch {
+      /* Invalid stored choices fall back to SNP. */
+    }
+    setAccount(chosen);
+    setAccountReady(true);
+  }, []);
   const [tab, setTab] = useState<Tab>("dashboard"),
-    [data, setData] = useState<InventoryData | null>(null),
+    [loadedData, setData] = useState<InventoryData | null>(null),
     [error, setError] = useState("");
   const [year, setYear] = useState(String(currentYear())),
     [month, setMonth] = useState("all"),
@@ -72,12 +96,15 @@ export default function OrderInventory() {
     [opening, setOpening] = useState(false),
     [signingOut, setSigningOut] = useState(false),
     [notice, setNotice] = useState("");
+  const data = loadedData?.account === account ? loadedData : null;
   useEffect(() => {
+    if (!accountReady) return;
     const controller = new AbortController();
     setLoading(true);
     setError("");
     const timeout = window.setTimeout(() => {
       const params = new URLSearchParams({
+        account,
         year,
         month,
         search,
@@ -114,7 +141,36 @@ export default function OrderInventory() {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [year, month, search, status, page, refresh]);
+  }, [account, accountReady, year, month, search, status, page, refresh]);
+  function switchAccount(next: InventoryAccount) {
+    if (next === account) return;
+    if (
+      editor &&
+      !window.confirm(
+        "Switch business account? Unsaved order changes will be lost.",
+      )
+    )
+      return;
+    setAccount(next);
+    setData(null);
+    setEditor(null);
+    setNotice("");
+    setError("");
+    setYear(String(currentYear()));
+    setMonth("all");
+    setSearch("");
+    setStatus("all");
+    setPage(0);
+    setLoading(true);
+    try {
+      localStorage.setItem("snp_inventory_account", next);
+    } catch {
+      /* The URL still remembers the choice. */
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set("account", next);
+    window.history.replaceState(null, "", url);
+  }
   function show(next: Tab) {
     setTab(next);
     setEditor(null);
@@ -130,9 +186,12 @@ export default function OrderInventory() {
     setOpening(true);
     setError("");
     try {
-      const response = await fetch(`/api/admin/inventory/${id}`, {
-        cache: "no-store",
-      });
+      const response = await fetch(
+        `/api/admin/inventory/${id}?account=${account}`,
+        {
+          cache: "no-store",
+        },
+      );
       if (response.status === 401) {
         window.location.assign("/admin?module=inventory");
         return;
@@ -298,7 +357,8 @@ export default function OrderInventory() {
             <ShoppingBag size={23} />
           </span>
           <span>
-            Shapes & Pieces<small>ORDER INVENTORY</small>
+            {inventoryAccounts[account]}
+            <small>ORDER INVENTORY</small>
           </span>
         </Link>
         <div className="oi-nav-label">YOUR WORKSPACE</div>
@@ -362,17 +422,49 @@ export default function OrderInventory() {
       </aside>
       <main className="oi-main" aria-busy={loading}>
         <header className="oi-topbar">
-          <AdminWorkspaceSwitcher current="inventory" disabled={signingOut || opening} hasUnsavedChanges={!!editor} />
+          <AdminWorkspaceSwitcher
+            current="inventory"
+            disabled={signingOut || opening || editorSaving}
+            hasUnsavedChanges={!!editor}
+          />
           <div>
-            <span className="oi-admin-avatar">SP</span>
+            <span className="oi-admin-avatar">
+              {account === "snp" ? "SP" : "EL"}
+            </span>
             <span>
-              Admin workspace<small>Order Inventory</small>
+              {inventoryAccounts[account]}
+              <small>Order Inventory</small>
             </span>
           </div>
         </header>
+        <div className="oi-account-bar">
+          <div>
+            <label htmlFor="oi-business-account">Business account</label>
+            <select
+              id="oi-business-account"
+              value={account}
+              disabled={!accountReady || opening || signingOut || editorSaving}
+              onChange={(event) =>
+                switchAccount(inventoryAccount(event.target.value))
+              }
+            >
+              {Object.entries(inventoryAccounts).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <span>
+            Viewing {inventoryAccounts[account]} only · separate orders and
+            financial reports
+          </span>
+        </div>
         {editor ? (
           <InventoryEditor
-            key={editor.key}
+            key={`${account}-${editor.key}`}
+            account={account}
+            onBusyChange={setEditorSaving}
             order={editor.order}
             onClose={() => setEditor(null)}
             onSaved={(saved) => {
@@ -784,7 +876,8 @@ export default function OrderInventory() {
           </>
         )}
         <footer className="oi-footer">
-          SHAPES AND PIECES <span>Order Inventory · GBP</span>
+          {inventoryAccounts[account].toUpperCase()}{" "}
+          <span>Order Inventory · GBP</span>
         </footer>
       </main>
     </div>

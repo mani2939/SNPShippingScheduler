@@ -1,4 +1,9 @@
 "use client";
+import {
+  inventoryAccounts,
+  inventoryOrderNumber,
+  type InventoryAccount,
+} from "../../../lib/inventory-accounts";
 import { useState } from "react";
 import { Plus, Trash2, ArrowLeft, Save } from "lucide-react";
 import InventoryCustomerPicker from "./customer-picker";
@@ -24,10 +29,14 @@ const blankItem = (): InventoryItemInput & { key: string } => ({
 const pounds = (pence: number) => (pence / 100).toFixed(2);
 export default function InventoryEditor({
   order,
+  account,
+  onBusyChange,
   onClose,
   onSaved,
 }: {
   order: InventoryDetail | null;
+  account: InventoryAccount;
+  onBusyChange: (busy: boolean) => void;
   onClose: () => void;
   onSaved: (saved: InventoryDetail) => void;
 }) {
@@ -70,6 +79,7 @@ export default function InventoryEditor({
     event.preventDefault();
     setError("");
     setBusy(true);
+    onBusyChange(true);
     try {
       validateInventoryItems(items, vat);
       const response = await fetch("/api/admin/inventory", {
@@ -77,6 +87,7 @@ export default function InventoryEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           requestId,
+          account,
           ...(order ? { id: order.id, version: order.version } : {}),
           date,
           customerId: customerId || undefined,
@@ -102,6 +113,7 @@ export default function InventoryEditor({
       );
     } finally {
       setBusy(false);
+      onBusyChange(false);
     }
   }
   return (
@@ -122,11 +134,12 @@ export default function InventoryEditor({
           <span className="oi-eyebrow">ORDER INVENTORY / ORDERS</span>
           <h1>
             {order
-              ? `Edit OI#${String(order.number).padStart(5, "0")}`
+              ? `Edit ${inventoryOrderNumber(order.number, account)}`
               : "Create an order"}
           </h1>
           <p>
             Add the customer and the items they ordered. All amounts are in GBP.
+            Account: {inventoryAccounts[account]}.
           </p>
         </div>
       </div>
@@ -141,6 +154,7 @@ export default function InventoryEditor({
             </div>
             <div className="oi-order-fields">
               <InventoryCustomerPicker
+                account={account}
                 name={name}
                 customerId={customerId}
                 disabled={busy}

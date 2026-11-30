@@ -205,3 +205,11 @@ All monetary inputs are GBP. Cost and selling prices are **per unit**. **VAT is 
 The workspace uses separate `inventory_orders` and `inventory_order_items` tables and does not create dispatch reservations or customer-facing dispatch order records. Migration 0017 installs these tables. Financial calculations use integer pence and are recomputed by the server. Creation retries are idempotent and edits check a version to prevent overwriting another admin's changes. API requests require the existing admin session; writes also require a matching Origin and have a streamed 128 KiB body limit for up to 100 item rows. Other JSON endpoints keep their existing 4 KiB default.
 
 Deleting a linked customer through the existing account-erasure/admin-deletion workflows anonymises that customer's inventory order names and removes the account link while retaining financial figures. Manually named orders are not linked to customer accounts and can be edited separately.
+
+### Separate business accounts
+
+Order Inventory has a **Business account** selector for **SNP** and **Elina Luxe Ltd.**. The selected business is shown above all views and in the order editor, and is remembered in this browser and the page URL. Switching clears the previous business's displayed records and filters. Unsaved order forms require confirmation before switching; switching is disabled while a save is running.
+
+Migration 0018 assigns all existing inventory orders to SNP without changing their order numbers or amounts. Elina starts empty. Each business has an independent order-number counter (`SNP#…` / `EL#…`). Order creation, retries, edits, item reads, summaries, monthly reports, customer rankings, available report years and customer suggestions are scoped by a validated account ID in the backend. Requests with no valid account are rejected, and an order ID from the other account cannot be read, edited or moved.
+
+Registered dispatch customer accounts remain SNP contacts. Elina's order-entry suggestions use its own previously entered customer names and do not expose SNP's registered contacts or order history. Both companies are managed using the existing admin login; this is separation of business records within the application, not separate admin credentials or separate physical PostgreSQL databases.

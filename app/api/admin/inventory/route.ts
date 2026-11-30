@@ -6,6 +6,7 @@ import {
   inventoryFilters,
   saveInventoryOrder,
 } from "../../../../lib/inventory-store";
+import { inventoryAccount } from "../../../../lib/inventory-accounts";
 const headers = { "Cache-Control": "private, no-store" };
 export async function GET(request: NextRequest) {
   if (!(await isAdmin()))
@@ -51,12 +52,13 @@ export async function POST(request: NextRequest) {
       { status: 401, headers },
     );
   try {
-    if (!(await rateLimit("inventory-writes", 120, 3600)))
+    const input = await smallJSON(request, 128 * 1024);
+    const account = inventoryAccount(input.account);
+    if (!(await rateLimit(`inventory-writes:${account}`, 120, 3600)))
       return NextResponse.json(
         { error: "Too many changes. Please try again later." },
         { status: 429, headers },
       );
-    const input = await smallJSON(request, 128 * 1024);
     const order = await transaction((db) => saveInventoryOrder(db, input));
     return NextResponse.json({ order }, { headers });
   } catch (error) {

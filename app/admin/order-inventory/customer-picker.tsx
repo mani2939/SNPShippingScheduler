@@ -1,13 +1,16 @@
 "use client";
+import type { InventoryAccount } from "../../../lib/inventory-accounts";
 import { useEffect, useState } from "react";
-type Customer = { id: string; name: string; email: string };
+type Customer = { id: string | null; name: string; email: string };
 export default function InventoryCustomerPicker({
   name,
+  account,
   customerId,
   onChange,
   disabled,
 }: {
   name: string;
+  account: InventoryAccount;
   customerId: string;
   onChange: (name: string, id: string) => void;
   disabled: boolean;
@@ -21,7 +24,7 @@ export default function InventoryCustomerPicker({
     const controller = new AbortController();
     const timeout = window.setTimeout(() => {
       void fetch(
-        `/api/admin/inventory/customers?q=${encodeURIComponent(name)}`,
+        `/api/admin/inventory/customers?account=${account}&q=${encodeURIComponent(name)}`,
         { signal: controller.signal, cache: "no-store" },
       )
         .then(async (response) => {
@@ -50,9 +53,9 @@ export default function InventoryCustomerPicker({
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [name, open]);
+  }, [name, open, account]);
   function choose(customer: Customer) {
-    onChange(customer.name, customer.id);
+    onChange(customer.name, customer.id || "");
     setOpen(false);
   }
   return (
@@ -102,7 +105,7 @@ export default function InventoryCustomerPicker({
           {options.map((customer, index) => (
             <li
               id={`oi-customer-${index}`}
-              key={customer.id}
+              key={customer.id || customer.name}
               role="option"
               aria-selected={active === index}
               onPointerDown={(event) => event.preventDefault()}

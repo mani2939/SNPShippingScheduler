@@ -99,24 +99,88 @@ test("weekday rollout opens Tuesday and Thursday while preserving bookings and w
   const db = new PGlite();
   try {
     const migrations = await readMigrations();
-    await migrate(client(db), migrations.filter(m => m.name < '0015'), quiet);
+    await migrate(
+      client(db),
+      migrations.filter((m) => m.name < "0015"),
+      quiet,
+    );
     let count = 0;
     const insert = (date, slot, urgent = false) => {
-      const id = `00000000-0000-4000-8000-${String(++count).padStart(12,'0')}`;
-      return db.query(`INSERT INTO bookings(id,request_id,reference,name,email,dispatch_date,slot,timezone,urgent)
-        VALUES($1::uuid,$1::uuid,$1::text,'Customer','test@example.com',$2,$3,'Europe/London',$4)`, [id,date,slot,urgent]);
+      const id = `00000000-0000-4000-8000-${String(++count).padStart(12, "0")}`;
+      return db.query(
+        `INSERT INTO bookings(id,request_id,reference,name,email,dispatch_date,slot,timezone,urgent)
+        VALUES($1::uuid,$1::uuid,$1::text,'Customer','test@example.com',$2,$3,'Europe/London',$4)`,
+        [id, date, slot, urgent],
+      );
     };
-    await insert('2026-11-23','slot-1');
-    await assert.rejects(insert('2026-11-24','slot-1'), {code:'23514'});
-    await insert('2026-11-28','slot-1',true);
-    assert.equal(await migrate(client(db), migrations, quiet), migrations.filter(m => m.name >= "0015").length);
-    for (const date of ['2026-11-24','2026-11-26']) {
-      for (const slot of ['slot-1','slot-2','slot-3']) await insert(date,slot);
-      await assert.rejects(insert(date,'slot-1'),{code:'23505'});
-      await assert.rejects(insert(date,'slot-4'),{code:'23514'});
+    await insert("2026-11-23", "slot-1");
+    await assert.rejects(insert("2026-11-24", "slot-1"), { code: "23514" });
+    await insert("2026-11-28", "slot-1", true);
+    assert.equal(
+      await migrate(client(db), migrations, quiet),
+      migrations.filter((m) => m.name >= "0015").length,
+    );
+    for (const date of ["2026-11-24", "2026-11-26"]) {
+      for (const slot of ["slot-1", "slot-2", "slot-3"])
+        await insert(date, slot);
+      await assert.rejects(insert(date, "slot-1"), { code: "23505" });
+      await assert.rejects(insert(date, "slot-4"), { code: "23514" });
     }
-    await assert.rejects(insert('2026-11-29','slot-1'),{code:'23514'});
-    assert.equal(await migrate(client(db),migrations,quiet),0);
-    assert.equal((await db.query('SELECT count(*)::int AS count FROM bookings')).rows[0].count,8);
-  } finally {await db.close();}
+    await assert.rejects(insert("2026-11-29", "slot-1"), { code: "23514" });
+    assert.equal(await migrate(client(db), migrations, quiet), 0);
+    assert.equal(
+      (await db.query("SELECT count(*)::int AS count FROM bookings")).rows[0]
+        .count,
+      8,
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("business account migration preserves SNP financial records and independent counters", async () => {
+  const db = new PGlite();
+  try {
+    const migrations = await readMigrations();
+    await migrate(
+      client(db),
+      migrations.filter((m) => m.name < "0018"),
+      quiet,
+    );
+    await db.query(
+      `INSERT INTO inventory_orders(id,request_id,request_hash,customer_name,order_date,vat_enabled,payment_status,delivery_status,sales_pence,cogs_pence,vat_pence,item_count)
+   VALUES('00000000-0000-4000-8000-000000000099','00000000-0000-4000-8000-000000000098',$1,'Existing SNP customer','2026-11-29',true,'paid','delivered',12000,5000,2000,2)`,
+      ["a".repeat(64)],
+    );
+    const before = (
+      await db.query(
+        "SELECT number,sales_pence,cogs_pence,vat_pence FROM inventory_orders",
+      )
+    ).rows;
+    await migrate(client(db), migrations, quiet);
+    assert.deepEqual(
+      (
+        await db.query(
+          "SELECT number,sales_pence,cogs_pence,vat_pence FROM inventory_orders",
+        )
+      ).rows,
+      before,
+    );
+    assert.equal(
+      (await db.query("SELECT account FROM inventory_orders")).rows[0].account,
+      "snp",
+    );
+    const counters = (
+      await db.query(
+        "SELECT id,next_order_number::int AS next FROM inventory_accounts ORDER BY id",
+      )
+    ).rows;
+    assert.deepEqual(counters, [
+      { id: "elina", next: 1 },
+      { id: "snp", next: 2 },
+    ]);
+    assert.equal(await migrate(client(db), migrations, quiet), 0);
+  } finally {
+    await db.close();
+  }
 });

@@ -17,6 +17,10 @@ import {
   inventoryDetail,
 } from "../lib/inventory-store.ts";
 import { deleteCustomerByAdmin } from "../lib/gdpr-erasure.ts";
+function snpFilters(params: URLSearchParams) {
+  params.set("account", "snp");
+  return inventoryFilters(params);
+}
 const row = {
   description: "Necklace",
   quantity: "2",
@@ -25,6 +29,7 @@ const row = {
   vat: "10.00",
 };
 const input = () => ({
+  account: "snp",
   requestId: randomUUID(),
   date: "2026-11-29",
   customerName: "Test Customer",
@@ -153,7 +158,7 @@ test("orders persist items, recompute totals, handle retries and protect concurr
       /changed in another window/,
     );
     assert.equal(
-      (await inventoryDetail(f.db, created.id))?.items[0].quantity,
+      (await inventoryDetail(f.db, created.id, "snp"))?.items[0].quantity,
       3,
     );
     await assert.rejects(
@@ -165,9 +170,9 @@ test("orders persist items, recompute totals, handle retries and protect concurr
       }),
       /Enter /,
     );
-    assert.equal((await inventoryDetail(f.db, created.id))?.version, 2);
-    assert.equal(await inventoryDetail(f.db, randomUUID()), undefined);
-    assert.equal(await inventoryDetail(f.db, "bad"), undefined);
+    assert.equal((await inventoryDetail(f.db, created.id, "snp"))?.version, 2);
+    assert.equal(await inventoryDetail(f.db, randomUUID(), "snp"), undefined);
+    assert.equal(await inventoryDetail(f.db, "bad", "snp"), undefined);
   } finally {
     await f.pg.close();
   }
@@ -188,7 +193,7 @@ test("reports reconcile month/year totals, filters and cancellations without cha
     await f.save({ ...input(), deliveryStatus: "cancelled" });
     const all = await inventoryData(
       f.db,
-      inventoryFilters(new URLSearchParams("year=all")),
+      snpFilters(new URLSearchParams("year=all")),
     );
     assert.equal(all.total, 4);
     assert.equal(all.lifetime.order_count, 3);
@@ -200,7 +205,7 @@ test("reports reconcile month/year totals, filters and cancellations without cha
     assert.equal(all.lifetime.profit_pence, 10116);
     const november = await inventoryData(
       f.db,
-      inventoryFilters(new URLSearchParams("year=2026&month=11")),
+      snpFilters(new URLSearchParams("year=2026&month=11")),
     );
     assert.equal(november.total, 2);
     assert.equal(november.summary.sales_pence, 6100);
@@ -211,13 +216,13 @@ test("reports reconcile month/year totals, filters and cancellations without cha
     assert.equal(november.topCustomers[0].order_count, 1);
     const search = await inventoryData(
       f.db,
-      inventoryFilters(new URLSearchParams("year=2026&search=other")),
+      snpFilters(new URLSearchParams("year=2026&search=other")),
     );
     assert.equal(search.orders[0].customer_name, "Other Customer");
     assert.equal(search.summary.unpaid_count, 1);
     const cancelled = await inventoryData(
       f.db,
-      inventoryFilters(new URLSearchParams("year=2026&status=cancelled")),
+      snpFilters(new URLSearchParams("year=2026&status=cancelled")),
     );
     assert.equal(cancelled.total, 1);
     assert.equal(cancelled.summary.sales_pence, 0);
@@ -247,7 +252,7 @@ test("registered customer names come from accounts and erasure anonymises retain
     assert(order);
     assert.equal(order.customer_name, "Account Customer");
     await f.tx((db) => deleteCustomerByAdmin(db, id));
-    const retained = await inventoryDetail(f.db, order.id);
+    const retained = await inventoryDetail(f.db, order.id, "snp");
     assert(retained);
     assert.equal(retained.customer_name, "Deleted customer");
     assert.equal(retained.customer_id, null);
@@ -270,21 +275,18 @@ test("inventory filters reject malformed input and order lists paginate at twent
     "page=10000",
     "status=forged",
   ])
-    assert.throws(
-      () => inventoryFilters(new URLSearchParams(query)),
-      /Choose /,
-    );
+    assert.throws(() => snpFilters(new URLSearchParams(query)), /Choose /);
   const f = await fixture();
   try {
     for (let i = 0; i < 22; i++)
       await f.save({ ...input(), customerName: `Customer ${i}` });
     const first = await inventoryData(
         f.db,
-        inventoryFilters(new URLSearchParams("year=2026")),
+        snpFilters(new URLSearchParams("year=2026")),
       ),
       second = await inventoryData(
         f.db,
-        inventoryFilters(new URLSearchParams("year=2026&page=1")),
+        snpFilters(new URLSearchParams("year=2026&page=1")),
       );
     assert.equal(first.orders.length, 20);
     assert.equal(second.orders.length, 2);
@@ -294,6 +296,96 @@ test("inventory filters reject malformed input and order lists paginate at twent
         second.orders.some((other) => order.id === other.id),
       ),
     );
+  } finally {
+    await f.pg.close();
+  }
+});
+
+test("SNP and Elina have isolated orders, figures, years, rankings, edit boundaries and numbering", async () => {
+  const f = await fixture();
+  try {
+    const requestId = randomUUID();
+    const snp = await f.save({
+      ...input(),
+      requestId,
+      customerName: "SNP Only",
+      date: "2024-01-05",
+    });
+    const elina = await f.save({
+      ...input(),
+      account: "elina",
+      requestId,
+      customerName: "Elina Only",
+      date: "2026-11-30",
+      items: [{ ...row, cost: "5", selling: "120", quantity: "1" }],
+    });
+    assert(snp && elina);
+    assert.equal(snp.number, 1);
+    assert.equal(elina.number, 1);
+    assert.notEqual(snp.id, elina.id);
+    const get = (account: string) =>
+      inventoryData(
+        f.db,
+        inventoryFilters(new URLSearchParams({ account, year: "all" })),
+      );
+    const a = await get("snp"),
+      b = await get("elina");
+    assert.equal(a.account, "snp");
+    assert.equal(b.account, "elina");
+    assert.equal(a.total, 1);
+    assert.equal(b.total, 1);
+    assert.equal(a.lifetime.sales_pence, 6100);
+    assert.equal(b.lifetime.sales_pence, 12000);
+    assert.equal(a.lifetime.cogs_pence, 2050);
+    assert.equal(b.lifetime.cogs_pence, 500);
+    assert.equal(a.lifetime.vat_pence, 1017);
+    assert.equal(b.lifetime.vat_pence, 2000);
+    assert.equal(a.topCustomers[0].name, "SNP Only");
+    assert.equal(b.topCustomers[0].name, "Elina Only");
+    assert.deepEqual(a.years, [2024]);
+    assert.deepEqual(b.years, [2026]);
+    assert.equal(await inventoryDetail(f.db, snp.id, "elina"), undefined);
+    assert.equal(await inventoryDetail(f.db, elina.id, "snp"), undefined);
+    await assert.rejects(
+      f.save({
+        ...input(),
+        account: "elina",
+        id: snp.id,
+        version: snp.version,
+      }),
+      /Order not found/,
+    );
+    assert.equal((await inventoryDetail(f.db, snp.id, "snp"))?.version, 1);
+    const snp2 = await f.save(input()),
+      elina2 = await f.save({ ...input(), account: "elina" });
+    assert.equal(snp2?.number, 2);
+    assert.equal(elina2?.number, 2);
+    await assert.rejects(
+      f.save({ ...input(), account: undefined }),
+      /business account/,
+    );
+    await assert.rejects(
+      f.save({ ...input(), account: "unknown" }),
+      /business account/,
+    );
+    assert.throws(
+      () => inventoryFilters(new URLSearchParams("year=2026")),
+      /business account/,
+    );
+    assert.throws(
+      () => inventoryFilters(new URLSearchParams("account=unknown")),
+      /business account/,
+    );
+    const customer = randomUUID();
+    await f.db.query(
+      "INSERT INTO customers(id,name,email,password_hash) VALUES($1,'SNP Contact','only@snp.example','secret')",
+      [customer],
+    );
+    await assert.rejects(
+      f.save({ ...input(), account: "elina", customerId: customer }),
+      /this business account/,
+    );
+    assert.equal((await get("elina")).total, 2);
   } finally {
     await f.pg.close();
   }
