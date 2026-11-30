@@ -1,6 +1,7 @@
 "use client";
 import { groupBookingsByWeek } from "../../lib/booking-weeks";
 import AdminWorkspaceSwitcher from "./workspace-switcher";
+import NewCustomer from "./new-customer";
 import CustomerDetails from "./customer-details";
 import CustomerAutocomplete from "../customer-autocomplete";
 import { OrderList, money } from "../orders";
@@ -485,6 +486,7 @@ export default function AdminPage() {
               <form className="panel order-create" onSubmit={e=>{e.preventDefault();if(!data.customers.some(customer=>customer.id===orderCustomer)){setError("Select a customer from the suggestions.");return;}void act({action:"order_create",customerId:orderCustomer,date:orderDate,total:orderTotal,itemCount:orderItems},"Order added to customer history.");}}>
                 <h2>Add an order</h2><p className="muted">Record a past order for a customer. Total includes £4 standard shipping. Open the saved order to upload product and packaging photos.</p>
                 <div className="order-fields"><CustomerAutocomplete customers={data.customers} value={orderCustomer} onChange={setOrderCustomer} disabled={busy}/><div><label htmlFor="order-date">Order date</label><input id="order-date" type="date" required value={orderDate} onChange={e=>setOrderDate(e.target.value)}/></div><div><label htmlFor="order-items">Total Items Count</label><input id="order-items" type="number" min="1" max="999999" step="1" required value={orderItems} onChange={e=>setOrderItems(e.target.value)}/></div><div><label htmlFor="order-total">Total including shipping (£)</label><input id="order-total" type="number" min="4" max="9999999.99" step="0.01" required value={orderTotal} onChange={e=>setOrderTotal(e.target.value)}/></div><div><label htmlFor="order-shipping">Shipping</label><input id="order-shipping" value="£4.00" readOnly/></div></div>
+                <NewCustomer disabled={busy || data.demo} onBusyChange={setBusy} onCreated={customer => { setOrderCustomer(customer.id); void load(); }} />
                 <div className="order-create-footer"><span className="muted">{Number(orderTotal)>=4 ? `Subtotal ${money(Math.round(Number(orderTotal)*100)-400)} + £4.00 shipping` : "Standard shipping is always £4.00"}</span><button className="primary" disabled={busy||data.demo||!data.customers.some(customer=>customer.id===orderCustomer)}>{busy?"Saving…":"Add order"}</button></div>
               </form>
               <div className="customers-tools"><label htmlFor="order-search">Find customer orders</label><input id="order-search" type="search" placeholder="Search customer, email or order number" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)}/></div>

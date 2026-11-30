@@ -855,10 +855,7 @@
   line-height: 1.5;
 }
 .oi-customer ul {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 62px;
+  position: relative;
   z-index: 10;
   background: white;
   border: 1px solid var(--oi-line);

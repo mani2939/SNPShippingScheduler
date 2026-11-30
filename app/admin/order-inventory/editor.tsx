@@ -157,6 +157,7 @@ export default function InventoryEditor({
                 account={account}
                 name={name}
                 customerId={customerId}
+                onBusyChange={value => { setBusy(value); onBusyChange(value); }}
                 disabled={busy}
                 onChange={(name, id) => {
                   setName(name);

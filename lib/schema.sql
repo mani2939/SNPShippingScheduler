@@ -287,3 +287,7 @@ UPDATE inventory_accounts a SET next_order_number=GREATEST(a.next_order_number,
 ALTER TABLE inventory_orders DROP CONSTRAINT IF EXISTS inventory_orders_customer_account_check;
 ALTER TABLE inventory_orders ADD CONSTRAINT inventory_orders_customer_account_check CHECK (account='snp' OR customer_id IS NULL);
 ALTER TABLE inventory_orders ALTER COLUMN account DROP DEFAULT;
+
+-- Customer contacts are shared across Dispatch and both inventory businesses.
+-- Orders and accounting figures remain scoped to their business account.
+ALTER TABLE inventory_orders DROP CONSTRAINT IF EXISTS inventory_orders_customer_account_check;

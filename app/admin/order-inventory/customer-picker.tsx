@@ -1,4 +1,5 @@
 "use client";
+import NewCustomer from "../new-customer";
 import type { InventoryAccount } from "../../../lib/inventory-accounts";
 import { useEffect, useState } from "react";
 type Customer = { id: string | null; name: string; email: string };
@@ -8,12 +9,14 @@ export default function InventoryCustomerPicker({
   customerId,
   onChange,
   disabled,
+  onBusyChange,
 }: {
   name: string;
   account: InventoryAccount;
   customerId: string;
   onChange: (name: string, id: string) => void;
   disabled: boolean;
+  onBusyChange: (busy: boolean) => void;
 }) {
   const [open, setOpen] = useState(false),
     [options, setOptions] = useState<Customer[]>([]),
@@ -118,15 +121,16 @@ export default function InventoryCustomerPicker({
           {!options.length && (
             <li role="presentation">
               {error ||
-                "No matching accounts. This name will be saved as a manual customer."}
+                "No matching customers. Create a new customer below."}
             </li>
           )}
         </ul>
       )}
+      <NewCustomer onOpen={() => setOpen(false)} initialName={name} disabled={disabled} onBusyChange={onBusyChange} onCreated={choose} />
       <small>
         {customerId
           ? "Linked to a registered customer account."
-          : "Select an account from the results or keep a name for a manual order."}
+          : "Search the shared Dispatch customer list, or create a new customer."}
       </small>
     </div>
   );

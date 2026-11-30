@@ -255,8 +255,6 @@ export async function saveInventoryOrder(
   let customerId: string | null = null,
     customerName: string;
   if (input.customerId) {
-    if (account !== "snp")
-      throw Error("Choose a customer from this business account.");
     if (!inventoryUUID(input.customerId))
       throw Error("Choose a valid customer.");
     const customer = (

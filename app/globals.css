@@ -1593,3 +1593,9 @@ h1, h2, h3 { font-weight: 500; color: var(--ink); }
   .admin-workspace-switcher select { min-width: 140px; font-size: 11px; padding-left: 9px; }
   .oi-topbar { flex-wrap: wrap; gap: 12px; padding-top: 12px; padding-bottom: 12px; }
 }
+
+.admin-new-customer { margin: 12px 0; }
+.admin-new-customer > div { padding: 16px; border: 1px solid #ddd7cd; border-radius: 12px; background: #faf9f6; }
+.admin-new-customer label { display: block; margin: 10px 0; }
+.admin-new-customer input { display: block; width: 100%; margin-top: 5px; }
+.admin-new-customer p { font-size: .85rem; line-height: 1.5; }

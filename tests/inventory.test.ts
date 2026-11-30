@@ -16,6 +16,8 @@ import {
   inventoryFilters,
   inventoryDetail,
 } from "../lib/inventory-store.ts";
+import { createAdminCustomer, searchInventoryCustomers } from "../lib/admin-customer-create.ts";
+import { checkPassword } from "../lib/customer-password.ts";
 import { deleteCustomerByAdmin } from "../lib/gdpr-erasure.ts";
 function snpFilters(params: URLSearchParams) {
   params.set("account", "snp");
@@ -381,12 +383,42 @@ test("SNP and Elina have isolated orders, figures, years, rankings, edit boundar
       "INSERT INTO customers(id,name,email,password_hash) VALUES($1,'SNP Contact','only@snp.example','secret')",
       [customer],
     );
-    await assert.rejects(
-      f.save({ ...input(), account: "elina", customerId: customer }),
-      /this business account/,
-    );
-    assert.equal((await get("elina")).total, 2);
+    const linked = await f.save({ ...input(), account: "elina", customerId: customer });
+    assert.equal(linked?.customer_id, customer);
+    assert.equal(linked?.customer_name, "SNP Contact");
+    assert.equal((await get("elina")).total, 3);
+    assert.equal((await get("snp")).total, 2);
   } finally {
     await f.pg.close();
   }
+});
+
+
+test("admin-created customers are shared, duplicate-safe and do not grant unverified access", async () => {
+  const f = await fixture();
+  try {
+    const customer = await createAdminCustomer(f.db, { name: " Shared Customer ", email: " SHARED@example.com ", tiktokId: "@shared" });
+    assert.equal(customer.name, "Shared Customer");
+    assert.equal(customer.email, "shared@example.com");
+    assert.equal(customer.email_verified, false);
+    assert.equal(customer.tiktok_id, "shared");
+    for (const account of ["snp", "elina"]) {
+      const matches = await searchInventoryCustomers(f.db, "SHARED@", account);
+      assert.equal(matches[0].id, customer.id);
+      const saved = await f.save({ ...input(), account, customerId: customer.id });
+      assert.equal(saved?.customer_id, customer.id);
+      assert.equal(saved?.customer_name, "Shared Customer");
+    }
+    await assert.rejects(createAdminCustomer(f.db, { name: "Override", email: "shared@example.com" }), /already exists/);
+    const record = (await f.db.query("SELECT * FROM customers WHERE id=$1", [customer.id])).rows[0];
+    assert.equal(record.name, "Shared Customer");
+    assert.equal(await checkPassword("shared@example.com", record.password_hash), false);
+    await assert.rejects(createAdminCustomer(f.db, { name: "A", email: "ok@example.com" }), /customer name/);
+    await assert.rejects(createAdminCustomer(f.db, { name: "Valid", email: "bad" }), /email address/);
+    await f.tx(db => deleteCustomerByAdmin(db, customer.id));
+    const elina = await inventoryData(f.db, inventoryFilters(new URLSearchParams("account=elina&year=all")));
+    assert.equal(elina.orders[0].customer_name, "Deleted customer");
+    assert.equal(elina.orders[0].customer_id, null);
+    assert.equal(elina.lifetime.sales_pence, 6100);
+  } finally { await f.pg.close(); }
 });
