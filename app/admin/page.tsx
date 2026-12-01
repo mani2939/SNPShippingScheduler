@@ -1,6 +1,7 @@
 "use client";
 import { groupBookingsByWeek } from "../../lib/booking-weeks";
 import AdminWorkspaceSwitcher from "./workspace-switcher";
+import BookDispatch from "./book-dispatch";
 import NewCustomer from "./new-customer";
 import CustomerDetails from "./customer-details";
 import CustomerAutocomplete from "../customer-autocomplete";
@@ -24,6 +25,7 @@ type Booking = {
   slot: string;
   status: BookingStatus;
   royal_mail_tracking: string | null;
+  admin_override?: boolean;
   notifications: Record<string, { status: string; error: string | null }>;
 };
 type UrgentRequest = { id: string; reference: string; name: string; email: string; reason: string; preferred_date: string | null; assigned_date: string | null; status: "pending" | "approved" | "rejected" | "cancelled"; notification_status: string; notification_error: string | null; created_at: string };
@@ -152,7 +154,7 @@ export default function AdminPage() {
               </td>
               <td>
                 {dateLabel(b.dispatch_date)}
-                <small>{bookingSlotLabel(b.slot)}</small>
+                <small>{bookingSlotLabel(b.slot)}{b.admin_override && " · Admin booking"}</small>
               </td>
               <td>
                 <span className={"badge " + b.status}>
@@ -178,7 +180,7 @@ export default function AdminPage() {
                     key={c}
                   >
                     {c === "email" ? "Email" : "WhatsApp"}:{" "}
-                    {b.notifications[c]?.status || "pending"}
+                    {b.notifications[c]?.status || (b.admin_override ? "Not requested" : "pending")}
                   </small>
                 ))}
               </td>
@@ -402,6 +404,11 @@ export default function AdminPage() {
               {data.demo && <div className="notice">Admin preview · Connect the database and configure admin sign-in to manage real bookings.</div>}
               {error && <div role="alert" className="error">{error}</div>}
               {message && <div role="status" className="status-message">{message}</div>}
+              {tab === "bookings" && <BookDispatch customers={data.customers} disabled={busy || data.demo} onBusyChange={setBusy} onCustomerCreated={() => void load()} onBooked={(reference, date) => {
+                setError(""); setMessage(`Dispatch ${reference} booked. No notifications sent.`);
+                setFilter(date < today(data.settings.timezone) ? "delayed" : "confirmed");
+                void load();
+              }} />}
               {tab === "bookings" && <div className="admin-metrics admin-booking-metrics">
                 <button type="button" className="admin-metric booking-delayed-tab" aria-pressed={filter === "delayed"} onClick={() => showBookings("delayed")}>
                   <span className="admin-metric-top"><span>Delayed Bookings</span><AlertTriangle size={19} /></span>

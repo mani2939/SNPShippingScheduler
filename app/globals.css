@@ -1599,3 +1599,11 @@ h1, h2, h3 { font-weight: 500; color: var(--ink); }
 .admin-new-customer label { display: block; margin: 10px 0; }
 .admin-new-customer input { display: block; width: 100%; margin-top: 5px; }
 .admin-new-customer p { font-size: .85rem; line-height: 1.5; }
+
+.admin-book-dispatch { margin-bottom: 20px; padding: 22px; }
+.admin-book-dispatch-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.admin-book-dispatch h2 { margin-top: 0; }
+.admin-book-dispatch form { margin-top: 18px; }
+@media (max-width: 650px) {
+ .admin-book-dispatch-heading { align-items: flex-start; flex-direction: column; }
+}

@@ -104,5 +104,6 @@ export function nextAvailableSlot(
 }
 
 export function bookingSlotLabel(slot: string) {
+  if (slot.startsWith("admin-")) return `Admin extra place ${slot.slice(6)}`;
   return slot.startsWith("urgent-") ? `Urgent extra place ${slot.slice(7)}` : `Slot ${slot.slice(5)}`;
 }
