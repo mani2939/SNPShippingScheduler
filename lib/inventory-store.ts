@@ -6,6 +6,7 @@ import { randomUUID, createHash } from "node:crypto";
 import type { CustomerDB } from "./customer-store.ts";
 import {
   inventoryTotals,
+  inventoryShippingPence,
   validateInventoryItems,
   paymentStatuses,
   deliveryStatuses,
@@ -18,6 +19,7 @@ export const inventoryUUID = (value: unknown): value is string =>
 export type InventoryOrder = InventoryTotals & {
   id: string;
   account: InventoryAccount;
+  shipping_pence: number;
   number: number;
   customer_id: string | null;
   customer_name: string;
@@ -60,6 +62,7 @@ export type InventoryData = {
 };
 const numberFields = [
   "number",
+  "shipping_pence",
   "sales_pence",
   "cogs_pence",
   "vat_pence",
@@ -78,7 +81,7 @@ function numeric<T>(row: Record<string, unknown>): T {
   return result as T;
 }
 const columns =
-  "id,account,number,customer_id,customer_name,order_date::text,vat_enabled,payment_status,delivery_status,sales_pence,cogs_pence,vat_pence,(sales_pence-vat_pence-cogs_pence) AS profit_pence,item_count,version,created_at,updated_at";
+  "id,account,number,shipping_pence,customer_id,customer_name,order_date::text,vat_enabled,payment_status,delivery_status,sales_pence,cogs_pence,vat_pence,(sales_pence-vat_pence-cogs_pence) AS profit_pence,item_count,version,created_at,updated_at";
 export async function inventoryDetail(
   db: CustomerDB,
   id: string,
@@ -251,7 +254,7 @@ export async function saveInventoryOrder(
   )
     throw Error("Choose valid payment and delivery statuses.");
   const items = validateInventoryItems(input.items, input.vatEnabled),
-    totals = inventoryTotals(items);
+    totals = inventoryTotals(items, inventoryShippingPence, input.vatEnabled);
   let customerId: string | null = null,
     customerName: string;
   if (input.customerId) {

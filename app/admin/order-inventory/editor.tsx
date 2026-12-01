@@ -6,10 +6,12 @@ import {
 } from "../../../lib/inventory-accounts";
 import { useState } from "react";
 import { Plus, Trash2, ArrowLeft, Save } from "lucide-react";
+import InvoiceButton from "./invoice-button";
 import InventoryCustomerPicker from "./customer-picker";
 import {
   inventoryMoney as money,
   inventoryTotals,
+  inventoryShippingPence,
   automaticInventoryVAT,
   moneyInput,
   validateInventoryItems,
@@ -66,7 +68,7 @@ export default function InventoryEditor({
     [error, setError] = useState("");
   let totals: ReturnType<typeof inventoryTotals> | null = null;
   try {
-    totals = inventoryTotals(validateInventoryItems(items, vat));
+    totals = inventoryTotals(validateInventoryItems(items, vat), inventoryShippingPence, vat);
   } catch {
     /* Incomplete rows are validated on save. */
   }
@@ -142,6 +144,7 @@ export default function InventoryEditor({
             Account: {inventoryAccounts[account]}.
           </p>
         </div>
+        {order && <div><InvoiceButton id={order.id} account={account} disabled={busy}/><small className="oi-invoice-note">Invoice uses the saved order. Save changes before downloading.</small></div>}
       </div>
       <form onSubmit={save}>
         <fieldset disabled={busy} className="oi-form-fieldset">
@@ -421,6 +424,8 @@ export default function InventoryEditor({
                 <dt>Items</dt>
                 <dd>{totals?.item_count ?? "—"}</dd>
               </div>
+              <div><dt>Items subtotal</dt><dd>{totals ? money(totals.sales_pence - inventoryShippingPence) : "—"}</dd></div>
+              <div><dt>Shipping</dt><dd>{money(inventoryShippingPence)}</dd></div>
               <div>
                 <dt>Total sales{vat ? " (inc. VAT)" : ""}</dt>
                 <dd>{totals ? money(totals.sales_pence) : "—"}</dd>

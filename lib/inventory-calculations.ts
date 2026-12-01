@@ -47,7 +47,8 @@ export function automaticInventoryVAT(
 ) {
   return enabled ? Math.round((sellingPence * quantity) / 6) : 0;
 }
-export function inventoryTotals(items: InventoryItem[]): InventoryTotals {
+export const inventoryShippingPence = 400;
+export function inventoryTotals(items: InventoryItem[], shippingPence = 0, vatEnabled = false): InventoryTotals {
   const sums = items.reduce(
     (total, item) => ({
       sales_pence: total.sales_pence + item.selling_pence * item.quantity,
@@ -57,6 +58,8 @@ export function inventoryTotals(items: InventoryItem[]): InventoryTotals {
     }),
     { sales_pence: 0, cogs_pence: 0, vat_pence: 0, item_count: 0 },
   );
+  sums.sales_pence += shippingPence;
+  sums.vat_pence += automaticInventoryVAT(shippingPence, 1, vatEnabled);
   return {
     ...sums,
     profit_pence: sums.sales_pence - sums.vat_pence - sums.cogs_pence,
@@ -98,7 +101,7 @@ export function validateInventoryItems(
     return item;
   });
   const totals = inventoryTotals(items);
-  if (totals.sales_pence > 9999999999 || totals.cogs_pence > 9999999999)
+  if (totals.sales_pence + inventoryShippingPence > 9999999999 || totals.cogs_pence > 9999999999)
     throw Error("Enter an order total below £100,000,000.");
   return items;
 }

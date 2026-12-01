@@ -131,8 +131,8 @@ test("orders persist items, recompute totals, handle retries and protect concurr
       profit_pence: 999999,
     });
     assert(created);
-    assert.equal(created.sales_pence, 6100);
-    assert.equal(created.profit_pence, 3033);
+    assert.equal(created.sales_pence, 6500);
+    assert.equal(created.profit_pence, 3366);
     assert.equal(created.items[0].cost_pence, 1025);
     assert.equal((await f.save(fields))?.id, created.id);
     await assert.rejects(
@@ -154,7 +154,7 @@ test("orders persist items, recompute totals, handle retries and protect concurr
     assert(updated);
     assert.equal(updated.version, 2);
     assert.equal(updated.vat_pence, 0);
-    assert.equal(updated.sales_pence, 9150);
+    assert.equal(updated.sales_pence, 9550);
     await assert.rejects(
       f.save({ ...fields, id: created.id, version: 1 }),
       /changed in another window/,
@@ -201,19 +201,19 @@ test("reports reconcile month/year totals, filters and cancellations without cha
     assert.equal(all.lifetime.order_count, 3);
     assert.equal(all.lifetime.cancelled_count, 1);
     assert.equal(all.lifetime.unpaid_count, 1);
-    assert.equal(all.lifetime.sales_pence, 18300);
+    assert.equal(all.lifetime.sales_pence, 19500);
     assert.equal(all.lifetime.cogs_pence, 6150);
-    assert.equal(all.lifetime.vat_pence, 2034);
-    assert.equal(all.lifetime.profit_pence, 10116);
+    assert.equal(all.lifetime.vat_pence, 2168);
+    assert.equal(all.lifetime.profit_pence, 11182);
     const november = await inventoryData(
       f.db,
       snpFilters(new URLSearchParams("year=2026&month=11")),
     );
     assert.equal(november.total, 2);
-    assert.equal(november.summary.sales_pence, 6100);
+    assert.equal(november.summary.sales_pence, 6500);
     assert.equal(november.monthly.length, 12);
-    assert.equal(november.monthly[9].sales_pence, 6100);
-    assert.equal(november.monthly[10].vat_pence, 1017);
+    assert.equal(november.monthly[9].sales_pence, 6500);
+    assert.equal(november.monthly[10].vat_pence, 1084);
     assert.equal(november.topCustomers.length, 1);
     assert.equal(november.topCustomers[0].order_count, 1);
     const search = await inventoryData(
@@ -258,7 +258,7 @@ test("registered customer names come from accounts and erasure anonymises retain
     assert(retained);
     assert.equal(retained.customer_name, "Deleted customer");
     assert.equal(retained.customer_id, null);
-    assert.equal(retained.sales_pence, 6100);
+    assert.equal(retained.sales_pence, 6500);
     await assert.rejects(
       f.save({ ...input(), customerId: id }),
       /existing customer/,
@@ -336,12 +336,12 @@ test("SNP and Elina have isolated orders, figures, years, rankings, edit boundar
     assert.equal(b.account, "elina");
     assert.equal(a.total, 1);
     assert.equal(b.total, 1);
-    assert.equal(a.lifetime.sales_pence, 6100);
-    assert.equal(b.lifetime.sales_pence, 12000);
+    assert.equal(a.lifetime.sales_pence, 6500);
+    assert.equal(b.lifetime.sales_pence, 12400);
     assert.equal(a.lifetime.cogs_pence, 2050);
     assert.equal(b.lifetime.cogs_pence, 500);
-    assert.equal(a.lifetime.vat_pence, 1017);
-    assert.equal(b.lifetime.vat_pence, 2000);
+    assert.equal(a.lifetime.vat_pence, 1084);
+    assert.equal(b.lifetime.vat_pence, 2067);
     assert.equal(a.topCustomers[0].name, "SNP Only");
     assert.equal(b.topCustomers[0].name, "Elina Only");
     assert.deepEqual(a.years, [2024]);
@@ -419,6 +419,6 @@ test("admin-created customers are shared, duplicate-safe and do not grant unveri
     const elina = await inventoryData(f.db, inventoryFilters(new URLSearchParams("account=elina&year=all")));
     assert.equal(elina.orders[0].customer_name, "Deleted customer");
     assert.equal(elina.orders[0].customer_id, null);
-    assert.equal(elina.lifetime.sales_pence, 6100);
+    assert.equal(elina.lifetime.sales_pence, 6500);
   } finally { await f.pg.close(); }
 });

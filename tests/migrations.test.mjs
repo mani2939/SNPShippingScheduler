@@ -141,7 +141,7 @@ test("weekday rollout opens Tuesday and Thursday while preserving bookings and w
 test("business account migration preserves SNP financial records and independent counters", async () => {
   const db = new PGlite();
   try {
-    const migrations = await readMigrations();
+    const migrations = (await readMigrations()).filter(m=>m.name<"0021");
     await migrate(
       client(db),
       migrations.filter((m) => m.name < "0018"),
@@ -157,7 +157,7 @@ test("business account migration preserves SNP financial records and independent
         "SELECT number,sales_pence,cogs_pence,vat_pence FROM inventory_orders",
       )
     ).rows;
-    await migrate(client(db), migrations, quiet);
+    await migrate(client(db), migrations.filter(m=>m.name<"0021"), quiet);
     assert.deepEqual(
       (
         await db.query(
@@ -183,4 +183,19 @@ test("business account migration preserves SNP financial records and independent
   } finally {
     await db.close();
   }
+});
+
+test("shipping backfill adds £4 exactly once, preserves items and account separation, and advances versions", async()=>{
+ const db=new PGlite();try{
+  const migrations=await readMigrations();await migrate(client(db),migrations.filter(m=>m.name<"0021"),quiet);
+  for(const [i,account,vat] of [[1,"snp",true],[2,"elina",false]]) {
+   await db.query(`INSERT INTO inventory_orders(id,request_id,request_hash,account,number,customer_name,order_date,vat_enabled,sales_pence,cogs_pence,vat_pence,item_count)
+   VALUES($1,$2,$3,$4,1,'Existing customer','2026-12-01',$5,12000,5000,$6,2)`,[`00000000-0000-4000-8000-${String(i).padStart(12,"0")}`,`00000000-0000-4000-8000-${String(i+10).padStart(12,"0")}`,"a".repeat(64),account,vat,vat?2000:0]);
+  }
+  await migrate(client(db),migrations,quiet);
+  const rows=(await db.query("SELECT account,shipping_pence,sales_pence,cogs_pence,vat_pence,version FROM inventory_orders ORDER BY account")).rows;
+  assert.deepEqual(rows,[{account:"elina",shipping_pence:400,sales_pence:12400,cogs_pence:5000,vat_pence:0,version:2},{account:"snp",shipping_pence:400,sales_pence:12400,cogs_pence:5000,vat_pence:2067,version:2}]);
+  assert.equal(await migrate(client(db),migrations,quiet),0);
+  assert.deepEqual((await db.query("SELECT account,shipping_pence,sales_pence,cogs_pence,vat_pence,version FROM inventory_orders ORDER BY account")).rows,rows);
+ }finally{await db.close();}
 });

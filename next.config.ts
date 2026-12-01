@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import path from "node:path";
 const config: NextConfig = {
   poweredByHeader: false,
+  outputFileTracingIncludes: { "/api/admin/inventory/*/invoice": ["./assets/invoice/**/*"] },
   turbopack: { root: path.resolve(process.cwd()) },
   async headers() {
     return [

@@ -5,6 +5,7 @@ import {
   inventoryOrderNumber,
   type InventoryAccount,
 } from "../../../lib/inventory-accounts";
+import InvoiceButton from "./invoice-button";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -654,6 +655,7 @@ export default function OrderInventory() {
                           <th>Total</th>
                           <th>Payment status</th>
                           <th>Delivery status</th>
+                          <th>Invoice</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -693,6 +695,7 @@ export default function OrderInventory() {
                                 {deliveryStatuses[order.delivery_status]}
                               </span>
                             </td>
+                            <td><InvoiceButton id={order.id} account={account}/></td>
                           </tr>
                         ))}
                       </tbody>
