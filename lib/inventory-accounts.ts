@@ -1,5 +1,5 @@
 export const inventoryAccounts = {
-  snp: "SNP",
+  snp: "Shapes and Pieces",
   elina: "Elina Luxe Ltd.",
 } as const;
 export type InventoryAccount = keyof typeof inventoryAccounts;

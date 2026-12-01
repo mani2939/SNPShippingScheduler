@@ -1,0 +1,12 @@
+import {NextRequest,NextResponse} from 'next/server';
+import {isAdmin,sameOrigin,smallJSON,clientKey} from '../../../../lib/security';
+import {transaction,rateLimit} from '../../../../lib/db';
+import {accountingData,createAccountingBank,renameAccountingBank,recordAccountingTransaction,recordAccountingTransfer,recordAccountingJournal,voidAccountingJournal,importAccountingRows} from '../../../../lib/accounting-store';
+const headers={'Cache-Control':'private, no-store'};export const maxDuration=60;
+function errorResponse(error:unknown){const e=error as {message?:string;code?:string};const message=e.message||'',safe=/^(Choose |Enter |Accounting |This |Journal |Import |Duplicate |Use )/.test(message);return NextResponse.json({error:e.code==='23505'?'This bank account or accounting entry already exists.':safe?message:'Could not process accounting data. Please try again.'},{status:e.code==='23505'||message.startsWith('This ')?409:safe||message==='Invalid request.'||message==='Request is too large.'?400:503,headers});}
+export async function GET(request:NextRequest){if(!(await isAdmin()))return NextResponse.json({error:'Admin sign-in required.'},{status:401,headers});try{return NextResponse.json(await transaction(async db=>{await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');return accountingData(db,request.nextUrl.searchParams);}),{headers});}catch(e){return errorResponse(e);}}
+export async function POST(request:NextRequest){if(!sameOrigin(request))return NextResponse.json({error:'Invalid request origin.'},{status:403,headers});if(!(await isAdmin()))return NextResponse.json({error:'Admin sign-in required.'},{status:401,headers});try{
+ if(!(await rateLimit(clientKey(request,'accounting-write'),240,3600)))return NextResponse.json({error:'Too many changes. Please try again later.'},{status:429,headers});const input=await smallJSON(request,1024*1024);
+ const actions={bank:createAccountingBank,rename:renameAccountingBank,transaction:recordAccountingTransaction,transfer:recordAccountingTransfer,journal:recordAccountingJournal,void:voidAccountingJournal,import:importAccountingRows};if(typeof input.action!=='string'||!Object.hasOwn(actions,input.action))return NextResponse.json({error:'Choose a valid accounting action.'},{status:400,headers});
+ const result=await transaction(db=>actions[input.action as keyof typeof actions](db,input));return NextResponse.json({result},{headers});
+ }catch(e){return errorResponse(e);}}

@@ -84,7 +84,8 @@ export default function AdminPage() {
     }
   }
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("module") === "inventory") setModule("inventory");
+    const requested = new URLSearchParams(window.location.search).get("module");
+    if (requested === "inventory" || requested === "accounting") setModule(requested);
     void load();
   }, []);
   async function act(body: object, success = "Changes saved.") {
@@ -106,8 +107,8 @@ export default function AdminPage() {
         throw Error(d.error);
       }
       setPassword("");
-      if ((body as { action?: string }).action === "login" && module === "inventory") {
-        window.location.assign("/admin/order-inventory");
+      if ((body as { action?: string }).action === "login" && (module === "inventory" || module === "accounting")) {
+        window.location.assign(module === "accounting" ? "/admin/accounting" : "/admin/order-inventory");
         return;
       }
       setMessage(d.contactEmail ? `${success} Confirmation email was ${d.emailStatus}; contact ${d.contactEmail} separately.` : d.emailStatus && d.emailStatus !== "sent" ? `${success} Customer email: ${d.emailStatus}. Check notification settings and retry where available.` : success);
@@ -309,6 +310,7 @@ export default function AdminPage() {
             <select id="admin-module" value={module} disabled={busy} onChange={event => setModule(event.target.value)}>
               <option value="dispatch">Dispatch</option>
               <option value="inventory">Order Inventory</option>
+              <option value="accounting">Accounting</option>
             </select>
             <label htmlFor="username">Username</label>
             <input
@@ -373,6 +375,7 @@ export default function AdminPage() {
                 <div className="admin-side-group">
                   <span className="admin-side-label">SYSTEM</span>
                   <Link href="/admin/order-inventory"><Package size={18}/><span>Order Inventory</span></Link>
+                  <Link href="/admin/accounting"><ClipboardList size={18}/><span>Accounting</span></Link>
                   <button type="button" aria-pressed={tab === "settings"} onClick={() => setTab("settings")}><Settings2 size={18} /><span>Settings</span></button>
                   <Link href="/"><ArrowUpRight size={18}/><span>Customer view</span></Link>
                   {!data.demo && <button type="button" disabled={busy} onClick={()=>void act({action:"logout"},"")}><LogOut size={18}/><span>Sign out</span></button>}

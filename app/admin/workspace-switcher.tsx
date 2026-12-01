@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 
-type Workspace = "dispatch" | "inventory";
+type Workspace = "dispatch" | "inventory" | "accounting";
 export default function AdminWorkspaceSwitcher({
   current,
   disabled = false,
@@ -28,11 +28,12 @@ export default function AdminWorkspaceSwitcher({
             event.target.value = current;
             return;
           }
-          window.location.assign(next === "inventory" ? "/admin/order-inventory" : "/admin");
+          window.location.assign(next === "accounting" ? "/admin/accounting" : next === "inventory" ? "/admin/order-inventory" : "/admin");
         }}
       >
         <option value="dispatch">Dispatch</option>
         <option value="inventory">Order Inventory</option>
+        <option value="accounting">Accounting</option>
       </select>
     </div>
   );
