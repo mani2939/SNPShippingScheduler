@@ -1633,3 +1633,18 @@ h1, h2, h3 { font-weight: 500; color: var(--ink); }
  .dispatch-inventory-filters { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
  .dispatch-inventory-filters label { width: 100%; }
 }
+
+.customer-inventory-history table { min-width: 820px; width: 100%; }
+.customer-inventory-history th { font-size: 11px; color: #7b8471; background: #f6f8f2; }
+.customer-inventory-history td { font-size: 13px; vertical-align: middle; }
+.customer-order-reference { white-space: nowrap; font-weight: 600; color: #4c6b38; }
+.customer-inventory-history td small { display: block; margin-top: 4px; font-size: 10px; color: #869079; }
+.customer-delivery-status { display: inline-block; padding: 5px 8px; border-radius: 6px; font-size: 11px; white-space: nowrap; background: #f1f2ed; color: #69775b; }
+.customer-delivery-in_transit,.customer-delivery-delivered { background: #eaf4e5; color: #4f7540; }
+.customer-delivery-packing { background: #eef2fa; color: #58749c; }
+.customer-delivery-cancelled { background: #f9edeb; color: #a15c50; }
+.customer-invoice-action { display: flex; flex-direction: column; gap: 6px; }
+.customer-invoice-action button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; font-size: 11px; white-space: nowrap; }
+.customer-invoice-action small[role="alert"] { color: #9e5141; max-width: 220px; white-space: normal; }
+.customer-legacy-orders { margin-top: 22px; }
+.customer-legacy-orders > button { margin-bottom: 18px; }

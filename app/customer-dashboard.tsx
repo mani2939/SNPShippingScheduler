@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { ArrowRight, CalendarDays, History, Package } from "lucide-react";
-import type { Order } from "../lib/orders";
+import type { CustomerInventoryOrder as Order } from "../lib/customer-inventory-orders";
+import { inventoryOrderNumber } from "../lib/inventory-accounts";
 import type { CustomerBooking } from "../lib/customer-history";
 import { money } from "./orders";
 import { dateLabel } from "../lib/schedule";
@@ -24,7 +25,7 @@ export default function CustomerDashboard({name,onNavigate}:{name:string;onNavig
       <button className="admin-metric" onClick={()=>onNavigate("dispatch")}><span className="admin-metric-top"><span>Your next dispatch</span><CalendarDays size={19}/></span><strong className="dashboard-card-word">Book a date</strong><small>Monday–Friday</small></button>
     </div>
     <div className="dashboard-section-heading"><div><h2>Recent orders</h2><p className="muted">Your latest purchases at a glance.</p></div><button className="secondary" onClick={()=>onNavigate("orders")}>View all orders <ArrowRight size={16}/></button></div>
-    <section className="panel table-wrap dashboard-recent-orders"><table><thead><tr><th>Order</th><th>Date</th><th>Total Items Count</th><th>Shipping</th><th>Total</th></tr></thead><tbody>{data.orders.slice(0,5).map(o=><tr key={o.id}><td><button className="order-number" onClick={()=>onNavigate("orders")}>#{o.number}</button></td><td>{dateLabel(o.order_date)}</td><td>{o.item_count ?? "Not recorded"}</td><td>{money(o.shipping_pence)}</td><td><strong>{money(o.total_pence)}</strong></td></tr>)}</tbody></table>{!data.orders.length&&<div className="empty">Orders added by SNP Dispatch will appear here.</div>}</section>
+    <section className="panel table-wrap dashboard-recent-orders"><table><thead><tr><th>Order</th><th>Date</th><th>Total Items Count</th><th>Shipping</th><th>Total</th></tr></thead><tbody>{data.orders.slice(0,5).map(o=><tr key={o.id}><td><button className="order-number" onClick={()=>onNavigate("orders")}>{inventoryOrderNumber(o.number,o.account)}</button></td><td>{dateLabel(o.order_date)}</td><td>{o.item_count ?? "Not recorded"}</td><td>{money(o.shipping_pence)}</td><td><strong>{money(o.total_pence)}</strong></td></tr>)}</tbody></table>{!data.orders.length&&<div className="empty">Orders added by SNP Dispatch will appear here.</div>}</section>
     </>}
   </>;
 }

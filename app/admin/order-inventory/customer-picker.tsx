@@ -129,8 +129,8 @@ export default function InventoryCustomerPicker({
       <NewCustomer onOpen={() => setOpen(false)} initialName={name} disabled={disabled} onBusyChange={onBusyChange} onCreated={choose} />
       <small>
         {customerId
-          ? "Linked to a registered customer account."
-          : "Search the shared Dispatch customer list, or create a new customer."}
+          ? "Linked to this customer’s account and order history."
+          : "Select or create a customer account to show this order in their history. A manually entered name alone is not linked."}
       </small>
     </div>
   );
