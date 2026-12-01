@@ -53,7 +53,6 @@ export default function CustomerDetails({
             <div><dt>Joined</dt><dd>{new Date(customer.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</dd></div>
             <div><dt>Total bookings</dt><dd>{customer.booking_count}</dd></div>
             <div><dt>Active bookings</dt><dd>{customer.active_count}</dd></div>
-            <div><dt>Orders</dt><dd>{customer.order_count}</dd></div>
           </dl>
         </section>
         <TikTokProfile key={`tiktok-${customer.id}`} endpoint={endpoint} initialValue={customer.tiktok_id} admin />

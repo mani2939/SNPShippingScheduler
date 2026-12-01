@@ -422,3 +422,48 @@ test("admin-created customers are shared, duplicate-safe and do not grant unveri
     assert.equal(elina.lifetime.sales_pence, 6500);
   } finally { await f.pg.close(); }
 });
+
+test("Royal Mail tracking marks inventory orders Dispatched without changing accounts, amounts or sending notifications", async()=>{
+ const {saveInventoryTracking}=await import('../lib/inventory-tracking.ts');const f=await fixture();try{
+  const created=await f.save(input());assert(created);
+  const save=(id:string,value:Record<string,unknown>)=>f.tx(db=>saveInventoryTracking(db,id,value));
+  const fields={account:'snp',version:created.version,tracking:' ab 123-456-789 gb '};
+  const dispatched=await save(created.id,fields);assert(dispatched);
+  assert.equal(dispatched.royal_mail_tracking,'AB123456789GB');assert.equal(dispatched.delivery_status,'in_transit');assert(dispatched.dispatched_at);assert.equal(dispatched.version,2);
+  assert.equal(dispatched.sales_pence,created.sales_pence);assert.equal(dispatched.cogs_pence,created.cogs_pence);assert.equal(dispatched.vat_pence,created.vat_pence);
+  assert.equal((await save(created.id,fields))?.version,2);
+  await assert.rejects(save(created.id,{...fields,account:'elina'}),/Order not found/);
+  await assert.rejects(save(created.id,{...fields,tracking:'ZZ123456789GB'}),/order changed/);
+  await assert.rejects(save(created.id,{...fields,version:2,tracking:'<script>'}),/tracking number/);
+  const delivered=await f.save({...input(),id:created.id,version:2,deliveryStatus:'delivered'});assert(delivered);
+  assert.equal(delivered.royal_mail_tracking,'AB123456789GB');
+  const correction=await save(created.id,{account:'snp',version:delivered.version,tracking:'ZZ123456789GB'});assert(correction);
+  assert.equal(correction.delivery_status,'delivered');assert.equal(String(correction.dispatched_at),String(dispatched.dispatched_at));
+  const cancelled=await f.save({...input(),id:created.id,version:correction.version,deliveryStatus:'cancelled'});assert(cancelled);
+  await assert.rejects(save(created.id,{account:'snp',version:cancelled.version,tracking:'XX123456789GB'}),/active order/);
+  assert.equal((await f.db.query('SELECT count(*)::int AS n FROM notifications')).rows[0].n,0);
+ }finally{await f.pg.close();}
+});
+
+test("full inventory order saves normalise tracking and preserve it for older clients",async()=>{
+ const f=await fixture();try{
+  const fields={...input(),royalMailTracking:'ab 123456789 gb'};
+  const created=await f.save(fields);assert(created);assert.equal(created.delivery_status,'in_transit');assert.equal(created.royal_mail_tracking,'AB123456789GB');assert(created.dispatched_at);
+  assert.equal((await f.save(fields))?.id,created.id);
+  const updated=await f.save({...input(),id:created.id,version:created.version,deliveryStatus:'packing'});assert(updated);assert.equal(updated.delivery_status,'in_transit');assert.equal(updated.royal_mail_tracking,'AB123456789GB');
+  const cleared=await f.save({...input(),id:created.id,version:updated.version,royalMailTracking:'',deliveryStatus:'packing'});assert(cleared);assert.equal(cleared.royal_mail_tracking,null);assert.equal(cleared.delivery_status,'packing');
+  await assert.rejects(f.save({...input(),royalMailTracking:'bad'}),/tracking number/);
+  await assert.rejects(f.save({...input(),royalMailTracking:'AB123456789GB',deliveryStatus:'cancelled'}),/active order/);
+  assert.equal((await f.db.query('SELECT count(*)::int AS n FROM inventory_orders')).rows[0].n,1);
+ }finally{await f.pg.close();}
+});
+
+test("Dispatch customer filters retrieve the same scoped inventory orders with correct counts",async()=>{
+ const f=await fixture();try{
+  const one=randomUUID(),two=randomUUID();for(const id of [one,two])await f.db.query("INSERT INTO customers(id,name,email,password_hash) VALUES($1,'Same name',$2,'hash')",[id,`${id}@example.com`]);
+  await f.save({...input(),customerId:one});await f.save({...input(),customerId:two});await f.save({...input(),account:'elina',customerId:one});
+  const get=(account:string)=>inventoryData(f.db,inventoryFilters(new URLSearchParams({account,customerId:one})));
+  const snp=await get('snp'),elina=await get('elina');assert.equal(snp.total,1);assert.equal(elina.total,1);assert.equal(snp.orders[0].customer_id,one);assert.equal(elina.orders[0].account,'elina');
+  assert.equal(snp.summary.sales_pence,6500);assert.throws(()=>inventoryFilters(new URLSearchParams('account=snp&customerId=bad')),/customer filter/);
+ }finally{await f.pg.close();}
+});

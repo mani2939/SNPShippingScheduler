@@ -1607,3 +1607,29 @@ h1, h2, h3 { font-weight: 500; color: var(--ink); }
 @media (max-width: 650px) {
  .admin-book-dispatch-heading { align-items: flex-start; flex-direction: column; }
 }
+
+.dispatch-orders-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 20px; margin-bottom: 18px; }
+.dispatch-orders-heading h2 { margin-top: 0; }
+.dispatch-orders-heading a { flex-shrink: 0; text-decoration: none; }
+.dispatch-inventory-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 18px; }
+.dispatch-inventory-filters label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+.dispatch-inventory-filters input { min-width: 180px; }
+.dispatch-order-items { padding: 20px; border: 1px solid #e4e9df; border-radius: 12px; background: #fff; margin-top: 16px; }
+.dispatch-order-items li { margin: 9px 0; }
+.dispatch-orders-pagination { display: flex; align-items: center; gap: 12px; margin: 18px 0; flex-wrap: wrap; }
+.inventory-tracking { display: flex; flex-direction: column; gap: 7px; align-items: flex-start; min-width: 135px; }
+.inventory-tracking form { display: flex; flex-direction: column; gap: 7px; min-width: 190px; max-width: 230px; }
+.inventory-tracking small { white-space: normal; font-size: 11px; }
+.inventory-tracking small[role="alert"] { color: #a1382d; }
+.inventory-tracking > a { font-size: 12px; overflow-wrap: anywhere; }
+.inventory-tracking button { font-size: 11px; padding: 7px 10px; }
+.dispatch-inventory-orders .oi-invoice-control { display: inline-flex; flex-direction: column; gap: 5px; }
+.dispatch-inventory-orders .oi-invoice-control button { white-space: nowrap; font-size: 11px; }
+@media (max-width: 650px) { .dispatch-orders-heading { flex-direction: column; align-items: flex-start; } }
+.dispatch-inventory-filters { justify-content: flex-start; }
+.dispatch-inventory-filters label { flex: 1 1 155px; min-width: 0; }
+.dispatch-inventory-filters label input, .dispatch-inventory-filters label select { width: 100%; }
+@media (max-width: 650px) {
+ .dispatch-inventory-filters { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+ .dispatch-inventory-filters label { width: 100%; }
+}

@@ -2,11 +2,8 @@
 import { groupBookingsByWeek } from "../../lib/booking-weeks";
 import AdminWorkspaceSwitcher from "./workspace-switcher";
 import BookDispatch from "./book-dispatch";
-import NewCustomer from "./new-customer";
+import DispatchInventoryOrders from "./inventory-orders";
 import CustomerDetails from "./customer-details";
-import CustomerAutocomplete from "../customer-autocomplete";
-import { OrderList, money } from "../orders";
-import type { Order } from "../../lib/orders";
 import Link from "next/link";
 import Brand from "../brand";
 import { bookingStatuses, activeBookingStatuses, matchesAdminBookingFilter, type AdminBookingFilter, type BookingStatus } from "../../lib/booking-status";
@@ -32,7 +29,6 @@ type UrgentRequest = { id: string; reference: string; name: string; email: strin
 type Customer = { id: string; name: string; email: string; email_verified: boolean; created_at: string; booking_count: number; active_count: number };
 type GDPRRequest = { id: string; status: "pending" | "completed"; requested_at: string; completed_at: string | null; name: string | null; email: string | null; booking_count: number; active_count: number };
 type Data = {
-  orders: Order[];
   gdprRequests: GDPRRequest[];
   customers: Customer[];
   urgentRequests: UrgentRequest[];
@@ -49,11 +45,7 @@ export default function AdminPage() {
   const [statusDraft, setStatusDraft] = useState<Record<string, BookingStatus>>({});
   const [tracking, setTracking] = useState<Record<string, string>>({});
   const [urgentDates, setUrgentDates] = useState<Record<string, string>>({});
-  const [orderCustomer, setOrderCustomer] = useState("");
-  const [orderDate, setOrderDate] = useState("");
-  const [orderItems, setOrderItems] = useState("");
-  const [orderTotal, setOrderTotal] = useState("");
-  const [orderSearch, setOrderSearch] = useState("");
+  const [ordersCustomer, setOrdersCustomer] = useState<{id:string;name:string}|null>(null);
   const [customerSearch, setCustomerSearch] = useState("");
   const [customerDetailsId, setCustomerDetailsId] = useState<string | null>(null);
   const [customerPage, setCustomerPage] = useState(1);
@@ -113,7 +105,6 @@ export default function AdminPage() {
         }
         throw Error(d.error);
       }
-      if ((body as { action?: string }).action === "order_create") { setOrderDate(""); setOrderTotal(""); setOrderItems(""); }
       setPassword("");
       if ((body as { action?: string }).action === "login" && module === "inventory") {
         window.location.assign("/admin/order-inventory");
@@ -263,7 +254,7 @@ export default function AdminPage() {
     gdpr: "GDPR requests", availability: "Availability", settings: "Settings",
   };
   const pageDescriptions: Record<string, string> = {
-    orders: "Record and review customer order history.",
+    orders: "View inventory orders and manage Royal Mail tracking.",
     bookings: "Track and progress every dispatch from confirmation to completion.",
     urgent: "Review urgent requests and assign a confirmed dispatch date.",
     customers: "Manage your registered customer directory.",
@@ -298,7 +289,7 @@ export default function AdminPage() {
       <header className="header admin-topbar">
         <Brand />
         <div className="admin-workspace-controls">
-          {data && !login && <AdminWorkspaceSwitcher current="dispatch" disabled={busy} hasUnsavedChanges={!!(orderDate || orderItems || orderTotal || Object.keys(statusDraft).length || Object.keys(tracking).length || Object.keys(urgentDates).length)} />}
+          {data && !login && <AdminWorkspaceSwitcher current="dispatch" disabled={busy} hasUnsavedChanges={!!(Object.keys(statusDraft).length || Object.keys(tracking).length || Object.keys(urgentDates).length)} />}
           <Link href="/" className="admin-link">Customer view <ArrowUpRight size={16} /></Link>
         </div>
       </header>
@@ -355,7 +346,7 @@ export default function AdminPage() {
               <nav className="admin-side-nav" aria-label="Admin sections">
                 <div className="admin-side-group">
                   <span className="admin-side-label">OPERATIONS</span>
-                  <button aria-pressed={tab === "orders"} onClick={()=>setTab("orders")}><Package size={18}/><span>Orders</span><em>{data.orders.length}</em></button>
+                  <button aria-pressed={tab === "orders"} onClick={()=>setTab("orders")}><Package size={18}/><span>Orders</span></button>
                   <button type="button" aria-pressed={tab === "bookings"} onClick={() => showBookings("all")}><ClipboardList size={18} /><span>Bookings</span><em>{data.bookings.length}</em></button>
                   <div className="admin-booking-subnav" aria-label="Booking stages">
                     {(["delayed", "confirmed", "in_progress", "completed"] as const).map((stage) => (
@@ -489,22 +480,12 @@ export default function AdminPage() {
                 {data.urgentRequests.length === 0 && <div className="empty">No urgent requests yet.</div>}
               </section>
             )}
-            {tab === "orders" && <>
-              <form className="panel order-create" onSubmit={e=>{e.preventDefault();if(!data.customers.some(customer=>customer.id===orderCustomer)){setError("Select a customer from the suggestions.");return;}void act({action:"order_create",customerId:orderCustomer,date:orderDate,total:orderTotal,itemCount:orderItems},"Order added to customer history.");}}>
-                <h2>Add an order</h2><p className="muted">Record a past order for a customer. Total includes £4 standard shipping. Open the saved order to upload product and packaging photos.</p>
-                <div className="order-fields"><CustomerAutocomplete customers={data.customers} value={orderCustomer} onChange={setOrderCustomer} disabled={busy}/><div><label htmlFor="order-date">Order date</label><input id="order-date" type="date" required value={orderDate} onChange={e=>setOrderDate(e.target.value)}/></div><div><label htmlFor="order-items">Total Items Count</label><input id="order-items" type="number" min="1" max="999999" step="1" required value={orderItems} onChange={e=>setOrderItems(e.target.value)}/></div><div><label htmlFor="order-total">Total including shipping (£)</label><input id="order-total" type="number" min="4" max="9999999.99" step="0.01" required value={orderTotal} onChange={e=>setOrderTotal(e.target.value)}/></div><div><label htmlFor="order-shipping">Shipping</label><input id="order-shipping" value="£4.00" readOnly/></div></div>
-                <NewCustomer disabled={busy || data.demo} onBusyChange={setBusy} onCreated={customer => { setOrderCustomer(customer.id); void load(); }} />
-                <div className="order-create-footer"><span className="muted">{Number(orderTotal)>=4 ? `Subtotal ${money(Math.round(Number(orderTotal)*100)-400)} + £4.00 shipping` : "Standard shipping is always £4.00"}</span><button className="primary" disabled={busy||data.demo||!data.customers.some(customer=>customer.id===orderCustomer)}>{busy?"Saving…":"Add order"}</button></div>
-              </form>
-              <div className="customers-tools"><label htmlFor="order-search">Find customer orders</label><input id="order-search" type="search" placeholder="Search customer, email or order number" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)}/></div>
-              <OrderList admin orders={data.orders.filter(o=>`${o.name} ${o.email} ${o.number}`.toLowerCase().includes(orderSearch.toLowerCase()))}/><p className="muted">Showing up to 500 recent orders.</p>
-            </>}
+            {tab === "orders" && <DispatchInventoryOrders customer={ordersCustomer} onClearCustomer={()=>setOrdersCustomer(null)}/>}
             {tab === "customers" && (customerDetailsId ? (
               <CustomerDetails key={customerDetailsId} customerId={customerDetailsId}
                 onBack={() => setCustomerDetailsId(null)}
                 onOrders={customer => {
-                  setOrderCustomer(customer.id);
-                  setOrderSearch(customer.email);
+                  setOrdersCustomer({id:customer.id,name:customer.name});
                   setTab("orders");
                 }}/>
             ) : (
@@ -534,7 +515,7 @@ export default function AdminPage() {
                       <td>{new Date(customer.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</td>
                       <td><span className={"badge " + (customer.email_verified ? "confirmed" : "being_packed")}>{customer.email_verified ? "Verified" : "Not verified"}</span></td>
                       <td>{customer.booking_count}</td>
-                      <td><button type="button" className="secondary" onClick={()=>{setOrderCustomer(customer.id);setOrderSearch(customer.email);setTab("orders");}}>Orders</button> <button type="button" className="secondary customer-delete-trigger" aria-expanded={customerDeleteId === customer.id} disabled={busy} onClick={() => { setCustomerDeleteId(customerDeleteId === customer.id ? null : customer.id); setDeletionConfirm({}); }}>Delete</button></td>
+                      <td><button type="button" className="secondary" onClick={()=>{setOrdersCustomer({id:customer.id,name:customer.name});setTab("orders");}}>Orders</button> <button type="button" className="secondary customer-delete-trigger" aria-expanded={customerDeleteId === customer.id} disabled={busy} onClick={() => { setCustomerDeleteId(customerDeleteId === customer.id ? null : customer.id); setDeletionConfirm({}); }}>Delete</button></td>
                     </tr>
                     {customerDeleteId === customer.id && <tr className="customer-delete-row"><td colSpan={6}>
                       <div className="customer-delete-confirm">

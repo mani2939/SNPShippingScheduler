@@ -22,7 +22,7 @@ export const paymentStatuses = { paid: "Paid", unpaid: "Unpaid" } as const;
 export const deliveryStatuses = {
   unfulfilled: "Unfulfilled",
   packing: "Packing",
-  in_transit: "In transit",
+  in_transit: "Dispatched",
   delivered: "Delivered",
   cancelled: "Cancelled",
 } as const;

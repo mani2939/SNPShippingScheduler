@@ -5,6 +5,7 @@ import {
   inventoryOrderNumber,
   type InventoryAccount,
 } from "../../../lib/inventory-accounts";
+import InventoryTracking from "./tracking-control";
 import InvoiceButton from "./invoice-button";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -655,6 +656,7 @@ export default function OrderInventory() {
                           <th>Total</th>
                           <th>Payment status</th>
                           <th>Delivery status</th>
+                          <th>Royal Mail tracking</th>
                           <th>Invoice</th>
                         </tr>
                       </thead>
@@ -695,6 +697,7 @@ export default function OrderInventory() {
                                 {deliveryStatuses[order.delivery_status]}
                               </span>
                             </td>
+                            <td><InventoryTracking key={`${order.id}:${order.version}`} order={order} onSaved={()=>setRefresh(value=>value+1)}/></td>
                             <td><InvoiceButton id={order.id} account={account}/></td>
                           </tr>
                         ))}

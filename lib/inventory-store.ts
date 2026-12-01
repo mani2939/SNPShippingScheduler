@@ -2,6 +2,7 @@ import {
   inventoryAccount,
   type InventoryAccount,
 } from "./inventory-accounts.ts";
+import { trackingNumber } from "./tracking.ts";
 import { randomUUID, createHash } from "node:crypto";
 import type { CustomerDB } from "./customer-store.ts";
 import {
@@ -20,6 +21,8 @@ export type InventoryOrder = InventoryTotals & {
   id: string;
   account: InventoryAccount;
   shipping_pence: number;
+  royal_mail_tracking: string | null;
+  dispatched_at: string | null;
   number: number;
   customer_id: string | null;
   customer_name: string;
@@ -81,7 +84,7 @@ function numeric<T>(row: Record<string, unknown>): T {
   return result as T;
 }
 const columns =
-  "id,account,number,shipping_pence,customer_id,customer_name,order_date::text,vat_enabled,payment_status,delivery_status,sales_pence,cogs_pence,vat_pence,(sales_pence-vat_pence-cogs_pence) AS profit_pence,item_count,version,created_at,updated_at";
+  "id,account,number,shipping_pence,customer_id,customer_name,order_date::text,royal_mail_tracking,dispatched_at,vat_enabled,payment_status,delivery_status,sales_pence,cogs_pence,vat_pence,(sales_pence-vat_pence-cogs_pence) AS profit_pence,item_count,version,created_at,updated_at";
 export async function inventoryDetail(
   db: CustomerDB,
   id: string,
@@ -111,6 +114,8 @@ export function inventoryFilters(params: URLSearchParams) {
     rawPage = params.get("page") || "0";
   const search = (params.get("search") || "").trim();
   const status = params.get("status") || "all";
+  const customerId = params.get("customerId") || null;
+  if (customerId && !inventoryUUID(customerId)) throw Error("Choose a valid customer filter.");
   if (
     rawYear !== "all" &&
     (!/^\d{4}$/.test(rawYear) ||
@@ -129,6 +134,7 @@ export function inventoryFilters(params: URLSearchParams) {
     throw Error("Choose a valid delivery status.");
   return {
     account,
+    customerId,
     year: rawYear === "all" ? null : Number(rawYear),
     month: rawMonth === "all" ? null : Number(rawMonth),
     page: Number(rawPage),
@@ -153,13 +159,15 @@ export async function inventoryData(
   const where = `WHERE account=$5 AND ($1::int IS NULL OR (order_date>=make_date($1,1,1) AND order_date<make_date($1+1,1,1)))
     AND ($2::int IS NULL OR EXTRACT(MONTH FROM order_date)=$2)
     AND ($3='' OR strpos(lower(customer_name||' '||number::text),lower($3))>0)
-    AND ($4='all' OR delivery_status=$4)`;
+    AND ($4='all' OR delivery_status=$4)
+    AND ($6::uuid IS NULL OR customer_id=$6)`;
   const values = [
     filter.year,
     filter.month,
     filter.search,
     filter.status,
     filter.account,
+    filter.customerId,
   ];
   const reportYear =
     filter.year ||
@@ -171,7 +179,7 @@ export async function inventoryData(
     );
   // These reads share one repeatable-read transaction and its single connection.
   const orders = await db.query(
-    `SELECT ${columns} FROM inventory_orders ${where} ORDER BY order_date DESC,number DESC LIMIT 20 OFFSET $6`,
+    `SELECT ${columns} FROM inventory_orders ${where} ORDER BY order_date DESC,number DESC LIMIT 20 OFFSET $7`,
     [...values, filter.page * 20],
   );
   const total = await db.query(
@@ -253,6 +261,10 @@ export async function saveInventoryOrder(
     !Object.hasOwn(deliveryStatuses, input.deliveryStatus)
   )
     throw Error("Choose valid payment and delivery statuses.");
+  const trackingProvided = Object.hasOwn(input, "royalMailTracking");
+  const tracking = !trackingProvided || input.royalMailTracking === "" || input.royalMailTracking === null ? null : trackingNumber(input.royalMailTracking);
+  let deliveryStatus = input.deliveryStatus;
+  if (tracking && !["delivered", "cancelled"].includes(deliveryStatus)) deliveryStatus = "in_transit";
   const items = validateInventoryItems(input.items, input.vatEnabled),
     totals = inventoryTotals(items, inventoryShippingPence, input.vatEnabled);
   let customerId: string | null = null,
@@ -286,8 +298,9 @@ export async function saveInventoryOrder(
         input.date,
         input.vatEnabled,
         input.paymentStatus,
-        input.deliveryStatus,
+        deliveryStatus,
         items,
+        ...(tracking ? [tracking] : []),
       ]),
     )
     .digest("hex");
@@ -318,7 +331,7 @@ export async function saveInventoryOrder(
     input.date,
     input.vatEnabled,
     input.paymentStatus,
-    input.deliveryStatus,
+    deliveryStatus,
     totals.sales_pence,
     totals.cogs_pence,
     totals.vat_pence,
@@ -329,7 +342,7 @@ export async function saveInventoryOrder(
       throw Error("Choose a valid order version.");
     const current = (
       await db.query(
-        "SELECT version FROM inventory_orders WHERE id=$1 AND account=$2 FOR UPDATE",
+        "SELECT version,royal_mail_tracking FROM inventory_orders WHERE id=$1 AND account=$2 FOR UPDATE",
         [id, account],
       )
     ).rows[0];
@@ -338,12 +351,16 @@ export async function saveInventoryOrder(
       throw Error(
         "This order changed in another window. Close it and reopen before editing.",
       );
+    const savedTracking = trackingProvided ? tracking : current.royal_mail_tracking;
+    if (deliveryStatus === "cancelled" && savedTracking && savedTracking !== current.royal_mail_tracking) throw Error("Choose an active order before adding tracking.");
+    if (savedTracking && !["delivered", "cancelled"].includes(deliveryStatus)) params[6] = "in_transit";
     await db.query(
-      `UPDATE inventory_orders SET customer_id=$2,customer_name=$3,order_date=$4,vat_enabled=$5,payment_status=$6,delivery_status=$7,sales_pence=$8,cogs_pence=$9,vat_pence=$10,item_count=$11,version=version+1,updated_at=now() WHERE id=$1 AND account=$12`,
-      [...params, account],
+      `UPDATE inventory_orders SET customer_id=$2,customer_name=$3,order_date=$4,vat_enabled=$5,payment_status=$6,delivery_status=$7,sales_pence=$8,cogs_pence=$9,vat_pence=$10,item_count=$11,royal_mail_tracking=$13,dispatched_at=CASE WHEN $13::text IS NOT NULL AND $7<>'cancelled' THEN COALESCE(dispatched_at,now()) ELSE dispatched_at END,version=version+1,updated_at=now() WHERE id=$1 AND account=$12`,
+      [...params, account, savedTracking],
     );
     await db.query("DELETE FROM inventory_order_items WHERE order_id=$1", [id]);
   } else {
+    if (deliveryStatus === "cancelled" && tracking) throw Error("Choose an active order before adding tracking.");
     const counter = (
       await db.query(
         "UPDATE inventory_accounts SET next_order_number=next_order_number+1 WHERE id=$1 RETURNING next_order_number-1 AS number",
@@ -352,8 +369,8 @@ export async function saveInventoryOrder(
     ).rows[0];
     if (!counter) throw Error("Choose a valid business account.");
     await db.query(
-      `INSERT INTO inventory_orders(id,customer_id,customer_name,order_date,vat_enabled,payment_status,delivery_status,sales_pence,cogs_pence,vat_pence,item_count,request_id,request_hash,account,number) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-      [...params, input.requestId, requestHash, account, counter.number],
+      `INSERT INTO inventory_orders(id,customer_id,customer_name,order_date,vat_enabled,payment_status,delivery_status,sales_pence,cogs_pence,vat_pence,item_count,request_id,request_hash,account,number,royal_mail_tracking,dispatched_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,CASE WHEN $16::text IS NOT NULL THEN now() ELSE NULL END)`,
+      [...params, input.requestId, requestHash, account, counter.number, tracking],
     );
   }
   for (const [position, item] of items.entries())

@@ -20,6 +20,7 @@ import {
   type InventoryItemInput,
 } from "../../../lib/inventory-calculations";
 import type { InventoryDetail } from "../../../lib/inventory-store";
+import { trackingURL } from "../../../lib/tracking";
 import { today } from "../../../lib/schedule";
 const blankItem = (): InventoryItemInput & { key: string } => ({
   key: crypto.randomUUID(),
@@ -46,6 +47,7 @@ export default function InventoryEditor({
   const [name, setName] = useState(order?.customer_name || ""),
     [customerId, setCustomerId] = useState(order?.customer_id || "");
   const [date, setDate] = useState(order?.order_date || today("Europe/London"));
+  const [royalMailTracking, setRoyalMailTracking] = useState(order?.royal_mail_tracking || "");
   const [vat, setVat] = useState(order?.vat_enabled || false);
   const [payment, setPayment] = useState<keyof typeof paymentStatuses>(
     order?.payment_status || "unpaid",
@@ -97,6 +99,7 @@ export default function InventoryEditor({
           vatEnabled: vat,
           paymentStatus: payment,
           deliveryStatus: delivery,
+          royalMailTracking,
           items: items.map(({ key, ...item }) => item),
         }),
       });
@@ -404,6 +407,16 @@ export default function InventoryEditor({
             >
               <Plus size={16} /> Add item
             </button>
+          </section>
+          <section className="oi-panel">
+            <h2>Royal Mail tracking</h2>
+            <label htmlFor="oi-royal-mail-tracking">Tracking number (optional)</label>
+            <input id="oi-royal-mail-tracking" value={royalMailTracking} maxLength={100} disabled={delivery === "cancelled"} placeholder="e.g. AB123456789GB" onChange={e=>{
+              setRoyalMailTracking(e.target.value);
+              if(e.target.value.trim() && delivery !== "delivered" && delivery !== "cancelled") setDelivery("in_transit");
+            }}/>
+            <p>Save the order to save tracking and automatically mark it Dispatched. Delivered orders stay Delivered; cancelled orders cannot receive new tracking. No notification is sent.</p>
+            {order?.royal_mail_tracking && <a href={trackingURL(order.royal_mail_tracking)} target="_blank" rel="noopener noreferrer">Track {order.royal_mail_tracking} on Royal Mail</a>}
           </section>
           <section className="oi-panel oi-totals">
             <div>
