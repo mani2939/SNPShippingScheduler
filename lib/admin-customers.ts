@@ -31,3 +31,12 @@ export async function adminCustomerDetails(db: CustomerDB, id: string) {
   );
   return rows[0] as AdminCustomerDetails | undefined;
 }
+
+// Caller provides a transaction; lock the customer before retiring verification links.
+export async function verifyAdminCustomer(db: CustomerDB, id: string) {
+  if (!validCustomerId(id)) return undefined;
+  const result = await db.query("UPDATE customers SET email_verified=true WHERE id=$1 RETURNING id", [id]);
+  if (!result.rows.length) return undefined;
+  await db.query("DELETE FROM customer_tokens WHERE customer_id=$1 AND purpose='verify'", [id]);
+  return adminCustomerDetails(db, id);
+}

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowLeft, Package } from "lucide-react";
+import VerifyCustomer from "./verify-customer";
 import TikTokProfile from "../tiktok-profile";
 import CustomerAddresses from "../addresses";
 import type { AdminCustomerDetails } from "../../lib/admin-customers";
@@ -10,8 +11,10 @@ export default function CustomerDetails({
   customerId,
   onBack,
   onOrders,
+  onVerified,
 }: {
   customerId: string;
+  onVerified: () => void;
   onBack: () => void;
   onOrders: (customer: AdminCustomerDetails) => void;
 }) {
@@ -49,7 +52,7 @@ export default function CustomerDetails({
             <button type="button" className="secondary" onClick={() => onOrders(customer)}><Package size={16}/> View orders</button>
           </div>
           <dl>
-            <div><dt>Verification</dt><dd><span className={`badge ${customer.email_verified ? "confirmed" : "being_packed"}`}>{customer.email_verified ? "Verified" : "Not verified"}</span></dd></div>
+            <div><dt>Verification</dt><dd><span className={`badge ${customer.email_verified ? "confirmed" : "being_packed"}`}>{customer.email_verified ? "Verified" : "Not verified"}</span> {!customer.email_verified && <VerifyCustomer customerId={customer.id} name={customer.name} onVerified={() => { setRetry(value => value + 1); onVerified(); }} />}</dd></div>
             <div><dt>Joined</dt><dd>{new Date(customer.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</dd></div>
             <div><dt>Total bookings</dt><dd>{customer.booking_count}</dd></div>
             <div><dt>Active bookings</dt><dd>{customer.active_count}</dd></div>

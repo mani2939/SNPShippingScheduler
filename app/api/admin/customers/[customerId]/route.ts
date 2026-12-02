@@ -1,8 +1,8 @@
 import { updateCustomerTikTok } from "../../../../../lib/customer-profile";
 import { NextRequest, NextResponse } from "next/server";
 import { isAdmin, sameOrigin, smallJSON } from "../../../../../lib/security";
-import { pool } from "../../../../../lib/db";
-import { adminCustomerDetails, validCustomerId } from "../../../../../lib/admin-customers";
+import { pool, transaction } from "../../../../../lib/db";
+import { adminCustomerDetails, validCustomerId, verifyAdminCustomer } from "../../../../../lib/admin-customers";
 
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -27,6 +27,11 @@ export async function POST(request: NextRequest, context: { params: Promise<{ cu
     const { customerId } = await context.params;
     if (!validCustomerId(customerId)) return NextResponse.json({ error: "Customer not found." }, { status: 404, headers });
     const input = await smallJSON(request);
+    if (input.action === "verify") {
+      const customer = await transaction(db => verifyAdminCustomer(db, customerId));
+      if (!customer) return NextResponse.json({ error: "Customer not found." }, { status: 404, headers });
+      return NextResponse.json({ customer }, { headers });
+    }
     if (!Object.hasOwn(input, "tiktokId")) return NextResponse.json({ error: "Enter a TikTok ID or leave it blank to clear it." }, { status: 400, headers });
     const customer = await updateCustomerTikTok(pool(), customerId, input.tiktokId);
     if (!customer) return NextResponse.json({ error: "Customer not found." }, { status: 404, headers });

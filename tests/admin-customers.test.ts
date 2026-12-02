@@ -77,3 +77,27 @@ test("admin address saves are visible in the customer's address book and snapsho
     assert.equal((await customerAddresses(f.db,f.owner)).length,2);
   } finally {await f.pg.close();}
 });
+
+test("admin verification enables only the selected account and retires verification links without changing passwords or reset links", async () => {
+  const f = await fixture();
+  try {
+    const { verifyAdminCustomer } = await import("../lib/admin-customers.ts");
+    const { issueCustomerToken, createCustomerSession, customerFromSession } = await import("../lib/customer-store.ts");
+    await f.db.query("UPDATE customers SET email_verified=false");
+    await issueCustomerToken(f.db, f.owner, "verify");
+    await issueCustomerToken(f.db, f.owner, "reset");
+    const session = await createCustomerSession(f.db, f.owner);
+    assert.equal(await customerFromSession(f.db, session), null);
+    await f.pg.exec("BEGIN");
+    const verified = await verifyAdminCustomer(f.db, f.owner);
+    await f.pg.exec("COMMIT");
+    assert.equal(verified?.email_verified, true);
+    assert.equal((await customerFromSession(f.db, session))?.id, f.owner);
+    assert.equal((await adminCustomerDetails(f.db, f.other))?.email_verified, false);
+    assert.equal((await f.db.query("SELECT password_hash FROM customers WHERE id=$1", [f.owner])).rows[0].password_hash, "secret-password-hash");
+    assert.deepEqual((await f.db.query("SELECT purpose FROM customer_tokens WHERE customer_id=$1", [f.owner])).rows, [{ purpose: "reset" }]);
+    assert.equal((await verifyAdminCustomer(f.db, f.owner))?.email_verified, true);
+    assert.equal(await verifyAdminCustomer(f.db, randomUUID()), undefined);
+    assert.equal(await verifyAdminCustomer(f.db, "invalid"), undefined);
+  } finally { await f.pg.close(); }
+});

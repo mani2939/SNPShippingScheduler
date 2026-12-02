@@ -4,6 +4,7 @@ import AdminWorkspaceSwitcher from "./workspace-switcher";
 import BookDispatch from "./book-dispatch";
 import DispatchInventoryOrders from "./inventory-orders";
 import CustomerDetails from "./customer-details";
+import VerifyCustomer from "./verify-customer";
 import Link from "next/link";
 import Brand from "../brand";
 import { bookingStatuses, activeBookingStatuses, matchesAdminBookingFilter, type AdminBookingFilter, type BookingStatus } from "../../lib/booking-status";
@@ -486,7 +487,7 @@ export default function AdminPage() {
             {tab === "orders" && <DispatchInventoryOrders customer={ordersCustomer} onClearCustomer={()=>setOrdersCustomer(null)}/>}
             {tab === "customers" && (customerDetailsId ? (
               <CustomerDetails key={customerDetailsId} customerId={customerDetailsId}
-                onBack={() => setCustomerDetailsId(null)}
+                onBack={() => setCustomerDetailsId(null)} onVerified={() => { void load(); }}
                 onOrders={customer => {
                   setOrdersCustomer({id:customer.id,name:customer.name});
                   setTab("orders");
@@ -518,7 +519,7 @@ export default function AdminPage() {
                       <td>{new Date(customer.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</td>
                       <td><span className={"badge " + (customer.email_verified ? "confirmed" : "being_packed")}>{customer.email_verified ? "Verified" : "Not verified"}</span></td>
                       <td>{customer.booking_count}</td>
-                      <td><button type="button" className="secondary" onClick={()=>{setOrdersCustomer({id:customer.id,name:customer.name});setTab("orders");}}>Orders</button> <button type="button" className="secondary customer-delete-trigger" aria-expanded={customerDeleteId === customer.id} disabled={busy} onClick={() => { setCustomerDeleteId(customerDeleteId === customer.id ? null : customer.id); setDeletionConfirm({}); }}>Delete</button></td>
+                      <td>{!customer.email_verified && <VerifyCustomer customerId={customer.id} name={customer.name} onVerified={() => { void load(); }} />} <button type="button" className="secondary" onClick={()=>{setOrdersCustomer({id:customer.id,name:customer.name});setTab("orders");}}>Orders</button> <button type="button" className="secondary customer-delete-trigger" aria-expanded={customerDeleteId === customer.id} disabled={busy} onClick={() => { setCustomerDeleteId(customerDeleteId === customer.id ? null : customer.id); setDeletionConfirm({}); }}>Delete</button></td>
                     </tr>
                     {customerDeleteId === customer.id && <tr className="customer-delete-row"><td colSpan={6}>
                       <div className="customer-delete-confirm">
