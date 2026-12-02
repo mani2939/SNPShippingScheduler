@@ -255,3 +255,44 @@ Add GBP bank accounts (Tide, Monzo or any named institution) with an opening dat
 CSV uploads accept up to 500 GBP transaction rows / 1 MB with quoted fields, UK or ISO dates, a signed Amount or separate Money in/Money out columns. Column mapping and a row preview are required; categories must be selected by the admin and match the cash direction. Optional transaction IDs support duplicate detection; without IDs, matching date/description/amount/direction and occurrence distinguish identical entries within a file. Re-importing the same statement skips duplicates. Different overlapping file subsets without stable IDs and overlaps with manually entered transactions require review; the module does not guess that different-looking records represent the same purchase. Imports validate the complete batch before bulk inserts and commit atomically. Voided entries are retained (including their import fingerprint), excluded from reports, and corrected by posting a replacement rather than deleting history.
 
 Migration 0023 creates independent bank, journal and signed debit/credit line tables. Deferred database triggers require every journal to have at least two non-zero lines with debits equal to credits. Customer/account IDs from one business cannot be attached to the other business's ledger. API writes require admin authentication, matching Origin, body limits and rate limits; reads are private/no-store and use a repeatable-read snapshot. No bank connection credentials are collected, no funds are moved and no messages/notifications are sent.
+
+## Mandatory regression checks before deployment
+
+Use Node 24 and `npm ci`, then `npm run check`. Vercel's configured build command
+runs `npm run vercel-build`, which performs these steps in order:
+
+1. Database-backed regression tests in isolated PGlite databases, with enforced
+   minimum coverage of **95% lines, 85% branches and 95% functions** for imported
+   `lib/` business logic.
+2. The production Next.js build, including TypeScript checking.
+3. HTTP integration tests against that build on an ephemeral localhost port.
+4. Only after all checks pass: the deployment's database migrations.
+
+Any nonzero exit stops the chain. Tests explicitly simulate failures in each
+stage to verify subsequent stages, especially database migrations, never run.
+GitHub Actions runs the same `npm run check` for pull requests and Main pushes.
+The Vercel gate runs independently, so it does not rely on a race between Actions
+and Vercel. Keep Vercel's build command set to `npm run vercel-build`; overriding
+that command would bypass the gate. A failed deployment leaves the prior
+production release active.
+
+| Area | Automated regression coverage |
+| --- | --- |
+| Dispatch | Weekday slots, lead time, UK clock changes, capacity, retries, admin overrides, urgent approvals, cancellations, weekly and delayed grouping |
+| Customers | Passwords, verification and admin verification, reset/session expiry, addresses/defaults, profile edits, ownership and pagination |
+| Order Inventory | Shared customers, business isolation, VAT, shipping, tracking, totals, concurrent edits, invoices and customer history |
+| Accounting | Bank balances/renaming, business isolation, double-entry balancing, VAT, CSV mapping/deduplication, transfers, corrections and P&L/balance-sheet reconciliation |
+| Privacy/media | Customer erasure, anonymous financial retention, photo ownership, Blob failures, 30-day retention and cleanup retries |
+| Security/HTTP | Admin session revocation, input size/JSON validation, all current protected API read/write routes, origin checks, workspace redirects, public pages and CSP nonces |
+| Deployment | Migrations, preservation of existing data, rollback on migration failure and fail-closed release sequencing |
+
+The HTTP suite discovers API route files so newly added exported handlers are
+also checked for access/origin controls. It uses fixture credentials and a
+non-routable local database endpoint; it cannot access production data. It does
+not submit a real order or send email, WhatsApp or Blob requests. Provider tests
+use local fakes. The coverage percentages measure loaded business-logic modules,
+not React UI interactions or live provider availability; HTTP checks supplement
+that coverage for the real compiled routing/authentication layer.
+
+Useful commands: `npm test` for fast regression feedback, `npm run test:coverage`
+for the enforced coverage report, and `npm run test:http` after `npm run build`.

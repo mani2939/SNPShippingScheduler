@@ -8,8 +8,11 @@
     "start": "next start --hostname 127.0.0.1",
     "db:setup": "node --env-file-if-exists=.env.local scripts/setup.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
-    "vercel-build": "npm run db:migrate && npm run build",
-    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs"
+    "vercel-build": "npm run check && npm run db:migrate",
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
+    "test:coverage": "node --experimental-strip-types --experimental-test-coverage '--test-coverage-include=lib/**' --test-coverage-lines=95 --test-coverage-branches=85 --test-coverage-functions=95 --test tests/*.test.ts tests/*.test.mjs",
+    "test:http": "node scripts/test-http.mjs",
+    "check": "npm run test:coverage && npm run build && npm run test:http"
   },
   "dependencies": {
     "@jsquash/webp": "1.5.0",
@@ -32,5 +35,8 @@
   },
   "overrides": {
     "zod": "4.6.6"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

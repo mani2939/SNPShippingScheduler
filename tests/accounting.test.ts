@@ -40,3 +40,15 @@ test('CSV mapping supports UK/ISO dates, signed and split amounts, quoted fields
  const split=parseAccountingCSV('Date,Details,Money in,Money out\n01/12/2026,Deposit,20,\n02/12/2026,Fee,,2');const mapped=mapAccountingCSV(split,guessAccountingMapping(split.headers));assert.equal(mapped[1].direction,-1);
  assert.throws(()=>mapAccountingCSV(parseAccountingCSV('Date,Description,Amount,Currency\n01/12/2026,Deposit,10,USD'),mapping),/GBP/);assert.throws(()=>parseAccountingCSV('Date,Amount\n"unterminated,5'),/unclosed/);assert.throws(()=>parseAccountingCSV('Date,Amount\n2026-12-01,5,extra'),/same number/);
 });
+
+test('bank renames remain scoped and preserve balances, opening entries and financial history',async()=>{
+ const f=await fixture();try{
+ const {renameAccountingBank}=await import('../lib/accounting-store.ts');
+ const bankId=await f.create(f.bankInput());await f.save(f.entry(bankId));
+ const before=await f.report();
+ await assert.rejects(f.tx(db=>renameAccountingBank(db,{account:'elina',bankId,name:'Wrong account',institution:'Monzo',reference:''})),/not found/);
+ await assert.rejects(f.tx(db=>renameAccountingBank(db,{account:'snp',bankId,name:'Renamed bank',institution:'Monzo',reference:'x'.repeat(81)})),/shorter/);
+ await f.tx(db=>renameAccountingBank(db,{account:'snp',bankId,name:'Renamed bank',institution:'Monzo',reference:'new reference'}));
+ const after=await f.report();assert.equal(after.banks[0].name,'Renamed bank');assert.equal(after.banks[0].institution,'Monzo');assert.equal(after.banks[0].reference,'new reference');assert.equal(after.banks[0].balance,before.banks[0].balance);assert.deepEqual(after.balance,before.balance);assert.deepEqual(after.period,before.period);assert.equal(after.total,before.total);
+ }finally{await f.pg.close();}
+});

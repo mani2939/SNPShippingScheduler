@@ -82,3 +82,31 @@ test("admin deletion removes an account and closes any pending erasure request",
     await assert.rejects(deleteCustomerByAdmin(db,"bad-id"),/Invalid customer account/);
   } finally { await pg.close(); }
 });
+
+test("deletion confirmation handles provider rejection and uncertain delivery without retrying or exposing credentials", async () => {
+  const { sendAccountDeletionConfirmation } = await import("../lib/gdpr-erasure.ts");
+  const before = { key: process.env.RESEND_API_KEY, from: process.env.EMAIL_FROM, fetch: globalThis.fetch };
+  try {
+    process.env.RESEND_API_KEY = ""; process.env.EMAIL_FROM = "";
+    globalThis.fetch = async () => { throw Error("No call expected"); };
+    assert.equal(await sendAccountDeletionConfirmation("test@example.com", "Customer", "operation"), "not_configured");
+    process.env.RESEND_API_KEY = "test-provider-key"; process.env.EMAIL_FROM = "test@example.com";
+    for (const [status, expected] of [[200, "sent"], [400, "failed"], [429, "failed"], [500, "unknown"]] as const) {
+      let calls = 0;
+      globalThis.fetch = async (url, options) => {
+        calls++; assert.equal(url, "https://api.resend.com/emails");
+        assert.equal((options?.headers as Record<string,string>)["Idempotency-Key"], "account-deletion-operation");
+        assert.deepEqual(JSON.parse(String(options?.body)).to, ["test@example.com"]);
+        return new Response(null, { status });
+      };
+      assert.equal(await sendAccountDeletionConfirmation("test@example.com", "Customer", "operation"), expected); assert.equal(calls, 1);
+    }
+    globalThis.fetch = async () => { throw Error("Network acknowledgement lost"); };
+    assert.equal(await sendAccountDeletionConfirmation("test@example.com", "Customer", "operation"), "unknown");
+  } finally {
+    globalThis.fetch = before.fetch;
+    for (const [key, value] of [["RESEND_API_KEY", before.key], ["EMAIL_FROM", before.from]]) {
+      if (value === undefined) delete process.env[key!]; else process.env[key!] = value;
+    }
+  }
+});
