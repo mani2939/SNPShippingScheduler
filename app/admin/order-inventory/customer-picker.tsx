@@ -2,7 +2,7 @@
 import NewCustomer from "../new-customer";
 import type { InventoryAccount } from "../../../lib/inventory-accounts";
 import { useEffect, useState } from "react";
-type Customer = { id: string | null; name: string; email: string };
+type Customer = { id: string | null; name: string; email: string | null; phone?: string | null };
 export default function InventoryCustomerPicker({
   name,
   account,
@@ -101,7 +101,7 @@ export default function InventoryCustomerPicker({
             choose(options[active]);
           }
         }}
-        placeholder="Search a customer or enter a name"
+        placeholder="Search name, email or phone"
       />
       {open && (
         <ul id="oi-customer-options" role="listbox" aria-label="Customers">
@@ -115,7 +115,7 @@ export default function InventoryCustomerPicker({
               onClick={() => choose(customer)}
             >
               <strong>{customer.name}</strong>
-              <small>{customer.email}</small>
+              <small>{[customer.email, customer.phone].filter(Boolean).join(" · ")}</small>
             </li>
           ))}
           {!options.length && (

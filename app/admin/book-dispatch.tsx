@@ -4,7 +4,7 @@ import CustomerAutocomplete from "../customer-autocomplete";
 import NewCustomer from "./new-customer";
 import { today } from "../../lib/schedule";
 export default function BookDispatch({ customers, disabled, onBusyChange, onCustomerCreated, onBooked }: {
-  customers: { id: string; name: string; email: string }[];
+  customers: { id: string; name: string; email: string | null; phone?: string | null }[];
   disabled: boolean;
   onBusyChange: (value: boolean) => void;
   onCustomerCreated: () => void;

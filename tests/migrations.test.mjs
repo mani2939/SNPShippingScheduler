@@ -199,3 +199,21 @@ test("shipping backfill adds £4 exactly once, preserves items and account separ
   assert.deepEqual((await db.query("SELECT account,shipping_pence,sales_pence,cogs_pence,vat_pence,version FROM inventory_orders ORDER BY account")).rows,rows);
  }finally{await db.close();}
 });
+
+test("phone contacts migration preserves existing email accounts and allows distinct phone-only contacts", async () => {
+  const db = new PGlite();
+  try {
+    const migrations = await readMigrations();
+    await migrate(client(db), migrations.filter(m => m.name < "0024"), quiet);
+    const id = "00000000-0000-4000-8000-000000000101";
+    await db.query("INSERT INTO customers(id,name,email,password_hash,email_verified) VALUES($1,'Existing','existing@example.com','original-hash',true)", [id]);
+    await migrate(client(db), migrations, quiet);
+    assert.deepEqual((await db.query("SELECT name,email,password_hash,email_verified,phone FROM customers WHERE id=$1", [id])).rows,
+      [{ name: "Existing", email: "existing@example.com", password_hash: "original-hash", email_verified: true, phone: null }]);
+    for (const [suffix, phone] of [[102, "+447700900123"], [103, "+447700900124"]]) {
+      await db.query("INSERT INTO customers(id,name,email,phone,password_hash) VALUES($1,'Phone',NULL,$2,'hash')", ["00000000-0000-4000-8000-" + String(suffix).padStart(12, "0"), phone]);
+    }
+    assert.equal(await migrate(client(db), migrations, quiet), 0);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM customers")).rows[0].n, 3);
+  } finally { await db.close(); }
+});

@@ -377,3 +377,14 @@ CREATE CONSTRAINT TRIGGER accounting_header_balance AFTER INSERT OR UPDATE ON ac
 DROP TRIGGER IF EXISTS accounting_line_balance ON accounting_lines;
 CREATE CONSTRAINT TRIGGER accounting_line_balance AFTER INSERT OR UPDATE OR DELETE ON accounting_lines DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION accounting_require_balance();
 UPDATE inventory_accounts SET name='Shapes and Pieces' WHERE id='snp';
+
+-- Existing email accounts remain unchanged. Phone-only contacts can be linked to inventory orders.
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS phone text;
+ALTER TABLE customers ALTER COLUMN email DROP NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS customers_phone_unique ON customers(phone) WHERE phone IS NOT NULL;
+ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_contact_present;
+ALTER TABLE customers ADD CONSTRAINT customers_contact_present CHECK (email IS NOT NULL OR phone IS NOT NULL);
+ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_phone_format;
+ALTER TABLE customers ADD CONSTRAINT customers_phone_format CHECK (phone IS NULL OR phone ~ '^\+[1-9][0-9]{7,14}$');
+ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_verified_email_present;
+ALTER TABLE customers ADD CONSTRAINT customers_verified_email_present CHECK (NOT email_verified OR email IS NOT NULL);

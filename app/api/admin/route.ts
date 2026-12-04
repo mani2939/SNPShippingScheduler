@@ -46,7 +46,7 @@ export async function GET() {
       pool().query("SELECT * FROM blocked_slots"),
       availability(1),
       pool().query("SELECT u.*,c.name,c.email FROM urgent_requests u JOIN customers c ON c.id=u.customer_id ORDER BY (u.status='pending') DESC,u.created_at DESC LIMIT 500"),
-      pool().query("SELECT c.id,c.name,c.email,c.email_verified,c.created_at,(SELECT COUNT(*)::int FROM bookings b WHERE b.customer_id=c.id OR (b.customer_id IS NULL AND lower(b.email)=lower(c.email))) AS booking_count,(SELECT COUNT(*)::int FROM bookings b WHERE (b.customer_id=c.id OR (b.customer_id IS NULL AND lower(b.email)=lower(c.email))) AND b.status IN ('confirmed','being_packed','shipped')) AS active_count FROM customers c ORDER BY c.created_at DESC"),
+      pool().query("SELECT c.id,c.name,c.email,c.phone,c.email_verified,c.created_at,(SELECT COUNT(*)::int FROM bookings b WHERE b.customer_id=c.id OR (b.customer_id IS NULL AND lower(b.email)=lower(c.email))) AS booking_count,(SELECT COUNT(*)::int FROM bookings b WHERE (b.customer_id=c.id OR (b.customer_id IS NULL AND lower(b.email)=lower(c.email))) AND b.status IN ('confirmed','being_packed','shipped')) AS active_count FROM customers c ORDER BY c.created_at DESC"),
       pool().query("SELECT r.id,r.status,r.requested_at,r.completed_at,c.name,c.email,(SELECT COUNT(*)::int FROM bookings b WHERE b.customer_id=c.id OR (b.customer_id IS NULL AND lower(b.email)=lower(c.email))) AS booking_count,(SELECT COUNT(*)::int FROM bookings b WHERE b.customer_id=c.id AND b.status IN ('confirmed','being_packed','shipped')) AS active_count FROM gdpr_erasure_requests r LEFT JOIN customers c ON c.id=r.customer_id ORDER BY (r.status='pending') DESC,r.requested_at DESC LIMIT 500"),
     ]);
     return NextResponse.json(

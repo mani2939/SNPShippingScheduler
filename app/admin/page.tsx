@@ -27,7 +27,7 @@ type Booking = {
   notifications: Record<string, { status: string; error: string | null }>;
 };
 type UrgentRequest = { id: string; reference: string; name: string; email: string; reason: string; preferred_date: string | null; assigned_date: string | null; status: "pending" | "approved" | "rejected" | "cancelled"; notification_status: string; notification_error: string | null; created_at: string };
-type Customer = { id: string; name: string; email: string; email_verified: boolean; created_at: string; booking_count: number; active_count: number };
+type Customer = { id: string; name: string; email: string | null; phone?: string | null; email_verified: boolean; created_at: string; booking_count: number; active_count: number };
 type GDPRRequest = { id: string; status: "pending" | "completed"; requested_at: string; completed_at: string | null; name: string | null; email: string | null; booking_count: number; active_count: number };
 type Data = {
   gdprRequests: GDPRRequest[];
@@ -266,7 +266,7 @@ export default function AdminPage() {
   };
   const pageGroup = ["customers", "gdpr"].includes(tab) ? "PEOPLE & PRIVACY" : tab === "settings" ? "SYSTEM" : "OPERATIONS";
   const shownCustomers = data?.customers.filter((customer) => {
-    const matchesSearch = `${customer.name} ${customer.email}`.toLowerCase().includes(customerSearch.trim().toLowerCase());
+    const matchesSearch = `${customer.name} ${customer.email || ""} ${customer.phone || ""}`.toLowerCase().includes(customerSearch.trim().toLowerCase());
     const matchesFilter = customerFilter === "all" || customer.email_verified === (customerFilter === "verified");
     return matchesSearch && matchesFilter;
   }) || [];
@@ -503,10 +503,10 @@ export default function AdminPage() {
                 </div>
                 <div className="customers-tools">
                   <label htmlFor="customer-search" className="sr-only">Search customers</label>
-                  <input id="customer-search" type="search" placeholder="Search name or email" value={customerSearch} onChange={e => { setCustomerSearch(e.target.value); setCustomerPage(1); setCustomerDeleteId(null); setDeletionConfirm({}); }} />
+                  <input id="customer-search" type="search" placeholder="Search name, email or phone" value={customerSearch} onChange={e => { setCustomerSearch(e.target.value); setCustomerPage(1); setCustomerDeleteId(null); setDeletionConfirm({}); }} />
                 </div>
                 <table>
-                  <thead><tr><th>Customer</th><th>Email</th><th>Joined</th><th>Verification</th><th>Bookings</th><th>Action</th></tr></thead>
+                  <thead><tr><th>Customer</th><th>Contact</th><th>Joined</th><th>Verification</th><th>Bookings</th><th>Action</th></tr></thead>
                   <tbody>{paginatedCustomers.map(customer => (
                     <Fragment key={customer.id}>
                     <tr>
@@ -515,11 +515,11 @@ export default function AdminPage() {
                         setDeletionConfirm({});
                         setCustomerDetailsId(customer.id);
                       }}>{customer.name}</button></td>
-                      <td><a href={`mailto:${customer.email}`}>{customer.email}</a></td>
+                      <td>{customer.email && <a href={`mailto:${customer.email}`}>{customer.email}</a>}{customer.phone && <small><a href={`tel:${customer.phone}`}>{customer.phone}</a></small>}</td>
                       <td>{new Date(customer.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</td>
                       <td><span className={"badge " + (customer.email_verified ? "confirmed" : "being_packed")}>{customer.email_verified ? "Verified" : "Not verified"}</span></td>
                       <td>{customer.booking_count}</td>
-                      <td>{!customer.email_verified && <VerifyCustomer customerId={customer.id} name={customer.name} onVerified={() => { void load(); }} />} <button type="button" className="secondary" onClick={()=>{setOrdersCustomer({id:customer.id,name:customer.name});setTab("orders");}}>Orders</button> <button type="button" className="secondary customer-delete-trigger" aria-expanded={customerDeleteId === customer.id} disabled={busy} onClick={() => { setCustomerDeleteId(customerDeleteId === customer.id ? null : customer.id); setDeletionConfirm({}); }}>Delete</button></td>
+                      <td>{!customer.email_verified && !!customer.email && <VerifyCustomer customerId={customer.id} name={customer.name} onVerified={() => { void load(); }} />} <button type="button" className="secondary" onClick={()=>{setOrdersCustomer({id:customer.id,name:customer.name});setTab("orders");}}>Orders</button> <button type="button" className="secondary customer-delete-trigger" aria-expanded={customerDeleteId === customer.id} disabled={busy} onClick={() => { setCustomerDeleteId(customerDeleteId === customer.id ? null : customer.id); setDeletionConfirm({}); }}>Delete</button></td>
                     </tr>
                     {customerDeleteId === customer.id && <tr className="customer-delete-row"><td colSpan={6}>
                       <div className="customer-delete-confirm">

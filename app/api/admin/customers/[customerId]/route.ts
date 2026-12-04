@@ -39,7 +39,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ cu
   } catch (error) {
     if (error instanceof Error && ["Invalid request.", "Request is too large."].includes(error.message)) { return NextResponse.json({ error: error.message }, { status: 400 }); }
     const message = error instanceof Error ? error.message : "";
-    const invalid = /^(Enter a valid TikTok ID|Request is too large)/.test(message) || error instanceof SyntaxError;
+    const invalid = /^(Enter |Request is too large)/.test(message) || error instanceof SyntaxError;
     return NextResponse.json({ error: invalid ? message : "Could not save customer details." }, { status: invalid ? 400 : 503, headers });
   }
 }

@@ -12,6 +12,7 @@ export async function bookAdminDispatch(db: CustomerDB, input: Record<string, un
   await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["admin-dispatch:" + input.requestId]);
   const customer = (await db.query("SELECT id,name,email FROM customers WHERE id=$1 FOR UPDATE", [input.customerId])).rows[0];
   if (!customer) throw Error("Choose an existing customer.");
+  if (!customer.email) throw Error("Enter an email address for this customer before booking dispatch.");
   const existing = (await db.query("SELECT * FROM bookings WHERE request_id=$1", [input.requestId])).rows[0];
   if (existing) {
     if (!existing.admin_override || existing.customer_id !== customer.id || existing.dispatch_date !== input.date)

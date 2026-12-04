@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-type CustomerOption = { id: string; name: string; email: string };
+type CustomerOption = { id: string; name: string; email: string | null; phone?: string | null };
 type Props = {
   customers: CustomerOption[];
   value: string;
@@ -21,7 +21,7 @@ export default function CustomerAutocomplete({ customers, value, onChange, disab
   const matches = useMemo(() => {
     const terms = search.split(/\s+/).filter(Boolean);
     return customers.filter(customer => {
-      const text = `${customer.name} ${customer.email}`.toLowerCase();
+      const text = `${customer.name} ${customer.email || ""} ${customer.phone || ""}`.toLowerCase();
       return terms.every(term => text.includes(term));
     });
   }, [customers, search]);
@@ -52,8 +52,8 @@ export default function CustomerAutocomplete({ customers, value, onChange, disab
     <label htmlFor="order-customer">Customer</label>
     <div className="customer-autocomplete-control">
     <input ref={input} id="order-customer" role="combobox" type="text" required disabled={disabled}
-      autoComplete="off" spellCheck={false} placeholder="Type a customer name or email"
-      value={selected ? `${selected.name} · ${selected.email}` : query}
+      autoComplete="off" spellCheck={false} placeholder="Type a customer name, email or phone"
+      value={selected ? `${selected.name} · ${selected.email || selected.phone || ""}` : query}
       aria-autocomplete="list" aria-haspopup="listbox" aria-expanded={expanded}
       aria-controls={expanded ? "order-customer-options" : undefined}
       aria-activedescendant={activeOption >= 0 ? `order-customer-option-${activeOption}` : undefined}
@@ -88,7 +88,7 @@ export default function CustomerAutocomplete({ customers, value, onChange, disab
           className={activeOption === index ? "is-active" : undefined}
           onPointerDown={event => event.preventDefault()}
           onClick={() => choose(customer)}>
-          <strong>{customer.name}</strong><span>{customer.email}</span>
+          <strong>{customer.name}</strong><span>{customer.email || customer.phone}</span>
         </li>)}
       </ul>
       <p role="status">{!matches.length ? "No customers found. Try another name or email."
