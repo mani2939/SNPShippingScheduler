@@ -32,7 +32,7 @@ export async function deleteCustomerByAdmin(db: ErasureDB, customerId: string) {
   return removeCustomerRecords(db, customer);
 }
 
-async function removeCustomerRecords(db: ErasureDB, customer: { id: string; name: string; email: string }) {
+async function removeCustomerRecords(db: ErasureDB, customer: { id: string; name: string; email: string | null }) {
   // Legacy pre-account bookings can contain this verified email without a customer ID.
   // Include those records in either admin or GDPR account deletion.
   const bookings = (await db.query("SELECT id FROM bookings WHERE customer_id=$1 OR (customer_id IS NULL AND lower(email)=lower($2))", [customer.id,customer.email])).rows;
@@ -44,7 +44,7 @@ async function removeCustomerRecords(db: ErasureDB, customer: { id: string; name
   }
   await db.query("DELETE FROM customer_sessions WHERE customer_id=$1", [customer.id]);
   await db.query("DELETE FROM customer_tokens WHERE customer_id=$1", [customer.id]);
-  await db.query("DELETE FROM rate_limits WHERE key=$1", ["customer-mail:" + tokenHash(customer.email)]);
+  if (customer.email) await db.query("DELETE FROM rate_limits WHERE key=$1", ["customer-mail:" + tokenHash(customer.email)]);
   await db.query("UPDATE gdpr_erasure_requests SET status='completed',completed_at=now(),customer_id=NULL WHERE customer_id=$1 AND status='pending'", [customer.id]);
   // Retain financial figures while removing the deleted account's identity.
   await db.query("UPDATE inventory_orders SET customer_id=NULL,customer_name='Deleted customer',version=version+1,updated_at=now() WHERE customer_id=$1", [customer.id]);
@@ -52,8 +52,8 @@ async function removeCustomerRecords(db: ErasureDB, customer: { id: string; name
   return { bookingCount: bookingIds.length, email: customer.email, name: customer.name };
 }
 
-export async function sendAccountDeletionConfirmation(email: string, name: string, operationId: string) {
-  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return "not_configured";
+export async function sendAccountDeletionConfirmation(email: string | null, name: string, operationId: string) {
+  if (!email || !process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return "not_configured";
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",

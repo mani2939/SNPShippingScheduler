@@ -48,11 +48,11 @@ export default function CustomerDetails({
       : <>
         <section className="panel order-summary customer-profile">
           <div className="history-heading">
-            <div><h2>{customer.name}</h2><a href={`mailto:${customer.email}`}>{customer.email}</a></div>
+            <div><h2>{customer.name}</h2>{customer.email && <a href={`mailto:${customer.email}`}>{customer.email}</a>}{customer.phone && <p><a href={`tel:${customer.phone}`}>{customer.phone}</a></p>}</div>
             <button type="button" className="secondary" onClick={() => onOrders(customer)}><Package size={16}/> View orders</button>
           </div>
           <dl>
-            <div><dt>Verification</dt><dd><span className={`badge ${customer.email_verified ? "confirmed" : "being_packed"}`}>{customer.email_verified ? "Verified" : "Not verified"}</span> {!customer.email_verified && <VerifyCustomer customerId={customer.id} name={customer.name} onVerified={() => { setRetry(value => value + 1); onVerified(); }} />}</dd></div>
+            <div><dt>Verification</dt><dd><span className={`badge ${customer.email_verified ? "confirmed" : "being_packed"}`}>{customer.email_verified ? "Verified" : "Not verified"}</span> {!customer.email_verified && !!customer.email && <VerifyCustomer customerId={customer.id} name={customer.name} onVerified={() => { setRetry(value => value + 1); onVerified(); }} />}</dd></div>
             <div><dt>Joined</dt><dd>{new Date(customer.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</dd></div>
             <div><dt>Total bookings</dt><dd>{customer.booking_count}</dd></div>
             <div><dt>Active bookings</dt><dd>{customer.active_count}</dd></div>

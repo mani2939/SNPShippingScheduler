@@ -296,3 +296,19 @@ that coverage for the real compiled routing/authentication layer.
 
 Useful commands: `npm test` for fast regression feedback, `npm run test:coverage`
 for the enforced coverage report, and `npm run test:http` after `npm run build`.
+
+### Admin customer contacts
+
+In Order Inventory, Create new customer accepts a name and either an email address,
+a phone number, or both. UK national numbers are stored in +44 format; international
+numbers require a country code. Duplicate email addresses or normalized phone numbers
+are rejected without changing or merging existing customers. Search the customer picker
+by name, email or phone. The same customer record is available to both inventory accounts.
+No email or SMS is sent when creating the contact or inventory order.
+
+Phone-only contacts can have inventory orders but do not gain phone/SMS login. Existing
+customer sign-in, password reset, email verification and Dispatch still require email.
+Admin customer details display the phone number; phone-only contact deletion remains
+supported. Migration 0024 preserves existing email accounts and enforces contact presence
+and phone uniqueness. Regression tests cover validation, duplicate formats, both-business
+order linking, access controls, deletion and migration compatibility.
