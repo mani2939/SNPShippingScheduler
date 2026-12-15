@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import {
   defaults,
+  dispatchClosed,
   dispatchDates,
   eligible,
   today,
@@ -160,4 +161,21 @@ test("automatic assignment accounts for booked and closed places", () => {
     nextAvailableSlot(defaults, [{ slot: "slot-1" }, { slot: "slot-3" }]),
     "slot-2",
   );
+});
+
+test("Christmas closure excludes every date from 22 December through 3 January and reopens on 4 January", () => {
+ const before = new Date("2026-12-15T12:00:00Z");
+ assert.equal(eligible("2026-12-21", defaults, before), true);
+ for(let d="2026-12-22";d<="2027-01-03";d=new Date(Date.parse(d+"T12:00:00Z")+86400000).toISOString().slice(0,10)){
+  assert.equal(dispatchClosed(d),true);
+  assert.equal(eligible(d,defaults,before,0),false);
+  assert.throws(()=>validateBooking({name:"Test Customer",email:"test@example.com",date:d,requestId:randomUUID()},defaults),/Dispatch is closed/);
+ }
+ assert.equal(dispatchClosed("2026-12-21"),false);
+ assert.equal(dispatchClosed("2027-01-04"),false);
+ assert.equal(eligible("2027-01-04",defaults,before),true);
+ for(const date of ["2026-12-21","2026-12-22","2026-12-31","2027-01-02"])
+  assert.equal(dispatchDates(defaults,new Date(date+"T12:00:00Z"))[0],"2027-01-04");
+ assert.ok(dispatchDates(defaults,before).every(d=>!dispatchClosed(d)));
+ assert.equal(dispatchClosed("2027-12-22"),false,"One-off closure must not recur next Christmas");
 });

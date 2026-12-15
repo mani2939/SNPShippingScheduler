@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { CustomerDB } from "./customer-store.ts";
-import { nextAvailableSlot, validDate, type Settings } from "./schedule.ts";
+import { dispatchClosed, dispatchClosure, nextAvailableSlot, validDate, type Settings } from "./schedule.ts";
 const uuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 
 // Authenticated admin route only; caller must provide a transaction.
@@ -9,6 +9,7 @@ export async function bookAdminDispatch(db: CustomerDB, input: Record<string, un
   if (!uuid(input.customerId)) throw Error("Choose an existing customer.");
   if (!uuid(input.requestId)) throw Error("Invalid dispatch request. Refresh and try again.");
   if (typeof input.date !== "string" || !validDate(input.date)) throw Error("Enter a valid dispatch date.");
+  if (dispatchClosed(input.date)) throw Error(dispatchClosure.message);
   await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["admin-dispatch:" + input.requestId]);
   const customer = (await db.query("SELECT id,name,email FROM customers WHERE id=$1 FOR UPDATE", [input.customerId])).rows[0];
   if (!customer) throw Error("Choose an existing customer.");

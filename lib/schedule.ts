@@ -5,6 +5,14 @@ export type Settings = {
   horizon: number;
 };
 export const bookingNoticeDays = 2;
+export const dispatchClosure = {
+  start: "2026-12-22",
+  end: "2027-01-03",
+  message: "Dispatch is closed from 22 December 2026 to 3 January 2027 inclusive. Dispatch resumes on Monday, 4 January 2027.",
+};
+export function dispatchClosed(date: string) {
+  return date >= dispatchClosure.start && date <= dispatchClosure.end;
+}
 export const defaults: Settings = {
   timezone: "Europe/London",
   slots: [
@@ -39,6 +47,7 @@ export function eligible(date: string, settings: Settings, now = new Date(), not
   const current = today(settings.timezone, now);
   return (
     validDate(date) &&
+    !dispatchClosed(date) &&
     [1, 2, 3, 4, 5].includes(new Date(date + "T12:00:00Z").getUTCDay()) &&
     date >= addDays(current, noticeDays) &&
     date <= addDays(current, settings.horizon)
@@ -86,6 +95,7 @@ export function validateBooking(value: unknown, settings: Settings) {
     !/^[0-9a-f-]{36}$/i.test(v.requestId)
   )
     throw new Error("Please enter a valid name, email, dispatch day.");
+  if (dispatchClosed(v.date)) throw new Error(dispatchClosure.message);
   if (!eligible(v.date, settings))
     throw new Error("Please choose an available dispatch date at least two calendar days ahead.");
   return {

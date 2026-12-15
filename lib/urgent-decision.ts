@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CustomerDB } from "./customer-store.ts";
 import { activeBookingMessage } from "./booking-status.ts";
-import { addDays, nextAvailableSlot, today, validDate, type Settings } from "./schedule.ts";
+import { dispatchClosed, dispatchClosure, addDays, nextAvailableSlot, today, validDate, type Settings } from "./schedule.ts";
 
 function validUrgentDate(date: string, timezone: string, now: Date) {
   const current = today(timezone, now);
@@ -23,6 +23,7 @@ export async function decideUrgentRequestInTransaction(db: CustomerDB, id: strin
     return { decision, bookingId: null as string | null };
   }
   const settings = (await db.query("SELECT value FROM settings WHERE id=1")).rows[0].value as Settings;
+  if (date && dispatchClosed(date)) throw Error(dispatchClosure.message);
   if (!date || !validUrgentDate(date, settings.timezone, now)) throw Error("Choose a dispatch date from today through the next 90 days.");
   await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [date]);
   const active = await db.query("SELECT 1 FROM bookings WHERE customer_id=$1 AND status IN ('confirmed','being_packed','shipped') LIMIT 1", [customer.id]);

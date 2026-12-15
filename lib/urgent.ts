@@ -3,7 +3,7 @@ import { erasurePendingMessage } from "./gdpr-erasure";
 import { randomUUID } from "node:crypto";
 import { pool, transaction } from "./db";
 import { activeBookingMessage } from "./booking-status";
-import { addDays, today, validDate, dateLabel, type Settings } from "./schedule";
+import { dispatchClosed, dispatchClosure, addDays, today, validDate, dateLabel, type Settings } from "./schedule";
 import { sendNotifications } from "./notifications";
 
 function validUrgentDate(date: string, timezone: string) {
@@ -19,6 +19,7 @@ export async function createUrgentRequest(customer: { id: string }, input: Recor
   if (typeof input.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.requestId)) throw Error("Invalid request. Refresh and try again.");
   return transaction(async (db) => {
     const settings = (await db.query("SELECT value FROM settings WHERE id=1")).rows[0].value as Settings;
+    if (typeof preferredDate === "string" && dispatchClosed(preferredDate)) throw Error(dispatchClosure.message);
     if (preferredDate !== null && (typeof preferredDate !== "string" || !validUrgentDate(preferredDate, settings.timezone))) throw Error("Choose a valid date within 90 days, or leave it blank.");
     await db.query("SELECT id FROM customers WHERE id=$1 FOR UPDATE", [customer.id]);
     const existing = (await db.query("SELECT * FROM urgent_requests WHERE request_id=$1", [input.requestId])).rows[0];

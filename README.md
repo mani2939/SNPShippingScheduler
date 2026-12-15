@@ -312,3 +312,12 @@ Admin customer details display the phone number; phone-only contact deletion rem
 supported. Migration 0024 preserves existing email accounts and enforces contact presence
 and phone uniqueness. Regression tests cover validation, duplicate formats, both-business
 order linking, access controls, deletion and migration compatibility.
+
+### Christmas dispatch closure 2026/27
+
+Dispatch dates from 22 December 2026 through 3 January 2027 inclusive are closed.
+The calendar skips them, and server validation blocks standard bookings, urgent
+preferred dates/approvals and manual admin bookings in this period. The first
+working dispatch date after the break is Monday, 4 January 2027, subject to
+normal capacity, notice and booking horizon. Existing bookings are not changed.
+This is a one-off date range in `lib/schedule.ts`, not a recurring annual rule.

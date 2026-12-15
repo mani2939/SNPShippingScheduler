@@ -26,7 +26,7 @@ import {
   Zap,
   ChevronDown,
 } from "lucide-react";
-import { addDays, dateLabel, today, type Settings } from "../lib/schedule";
+import { dispatchClosure, addDays, dateLabel, today, type Settings } from "../lib/schedule";
 type Day = { date: string; available: boolean };
 export default function BookingPage({
   customer,
@@ -239,6 +239,7 @@ export default function BookingPage({
             </div>
           </div>
         </div>
+        {today(settings.timezone) <= dispatchClosure.end && <div className="notice" role="status">{dispatchClosure.message}</div>}
         {latestRejectedUrgent && !pendingUrgent && !activeBooking && !receipt && <div className="notice" role="status">Urgent request {latestRejectedUrgent} was declined. You can choose a standard dispatch date below or submit another urgent request.</div>}
         {deletionRequested ? (
           <section className="panel active-booking" role="status"><h2>Data deletion request under review</h2><p>Your request has been sent to SNP Dispatch. New dispatch bookings are paused while an admin reviews it.</p><Link className="tracking-link" href="/privacy/erasure">View request information</Link></section>
