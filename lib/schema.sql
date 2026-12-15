@@ -388,3 +388,25 @@ ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_phone_format;
 ALTER TABLE customers ADD CONSTRAINT customers_phone_format CHECK (phone IS NULL OR phone ~ '^\+[1-9][0-9]{7,14}$');
 ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_verified_email_present;
 ALTER TABLE customers ADD CONSTRAINT customers_verified_email_present CHECK (NOT email_verified OR email IS NOT NULL);
+
+CREATE TABLE IF NOT EXISTS dispatch_reschedule_audit (
+ booking_id uuid PRIMARY KEY REFERENCES bookings(id) ON DELETE CASCADE,
+ original_date text NOT NULL, original_slot text NOT NULL,
+ original_admin_override boolean NOT NULL, new_date text NOT NULL,
+ new_slot text NOT NULL, moved_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE OR REPLACE FUNCTION snp_check_dispatch_closure() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF NEW.dispatch_date=OLD.dispatch_date THEN RETURN NEW; END IF;
+ END IF;
+ IF NEW.dispatch_date BETWEEN '2026-12-21' AND '2027-01-03' THEN
+  RAISE EXCEPTION 'Dispatch is closed from 21 December 2026 to 3 January 2027 inclusive. Dispatch resumes on Monday, 4 January 2027.' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS snp_dispatch_closure_guard ON bookings;
+CREATE TRIGGER snp_dispatch_closure_guard BEFORE INSERT OR UPDATE OF dispatch_date ON bookings
+ FOR EACH ROW EXECUTE FUNCTION snp_check_dispatch_closure();

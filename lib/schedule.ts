@@ -6,9 +6,9 @@ export type Settings = {
 };
 export const bookingNoticeDays = 2;
 export const dispatchClosure = {
-  start: "2026-12-22",
+  start: "2026-12-21",
   end: "2027-01-03",
-  message: "Dispatch is closed from 22 December 2026 to 3 January 2027 inclusive. Dispatch resumes on Monday, 4 January 2027.",
+  message: "Dispatch is closed from 21 December 2026 to 3 January 2027 inclusive. Dispatch resumes on Monday, 4 January 2027.",
 };
 export function dispatchClosed(date: string) {
   return date >= dispatchClosure.start && date <= dispatchClosure.end;

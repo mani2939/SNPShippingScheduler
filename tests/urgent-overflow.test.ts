@@ -103,7 +103,7 @@ test("extra-place labels retain the full place number", () => {
 test("urgent approval cannot assign a dispatch during the holiday closure",async()=>{
  const f=await fixture();try{
   const id=await f.request();
-  for(const date of ["2026-12-22","2026-12-31","2027-01-03"])await assert.rejects(f.decide(id,"approve",date),/Dispatch is closed/);
+  for(const date of ["2026-12-21","2026-12-22","2026-12-31","2027-01-03"])await assert.rejects(f.decide(id,"approve",date),/Dispatch is closed/);
   assert.equal((await f.db.query("SELECT status FROM urgent_requests WHERE id=$1",[id])).rows[0].status,"pending");
   assert.equal((await f.db.query("SELECT * FROM bookings")).rows.length,0);
  }finally{await f.pg.close();}

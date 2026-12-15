@@ -77,7 +77,7 @@ test("admin booking retries are idempotent and invalid or changed requests canno
 
 test("holiday closure also blocks manual admin dispatches without creating bookings", async () => {
  const f=await fixture();try {
-  for(const date of ["2026-12-22","2026-12-25","2027-01-03"])await assert.rejects(f.book(f.input(date)),/Dispatch is closed/);
+  for(const date of ["2026-12-21","2026-12-22","2026-12-25","2027-01-03"])await assert.rejects(f.book(f.input(date)),/Dispatch is closed/);
   assert.equal((await f.db.query("SELECT * FROM bookings")).rows.length,0);
   assert.equal((await f.book(f.input("2027-01-04"))).dispatch_date,"2027-01-04");
  }finally{await f.pg.close();}

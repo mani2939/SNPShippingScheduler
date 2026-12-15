@@ -315,9 +315,9 @@ order linking, access controls, deletion and migration compatibility.
 
 ### Christmas dispatch closure 2026/27
 
-Dispatch dates from 22 December 2026 through 3 January 2027 inclusive are closed.
+Dispatch dates from 21 December 2026 through 3 January 2027 inclusive are closed.
 The calendar skips them, and server validation blocks standard bookings, urgent
 preferred dates/approvals and manual admin bookings in this period. The first
 working dispatch date after the break is Monday, 4 January 2027, subject to
-normal capacity, notice and booking horizon. Existing bookings are not changed.
+normal capacity, notice and booking horizon. Active bookings on 21 December are moved once to 18 December by migration 0025, with an audit of original dates and slots. Cancelled/completed records remain unchanged.
 This is a one-off date range in `lib/schedule.ts`, not a recurring annual rule.

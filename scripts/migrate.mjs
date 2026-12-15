@@ -18,6 +18,9 @@ if (!process.env.SNP_DATABASE_URL) {
   try {
     const migrations = await readMigrations();
     client = await pool.connect();
+    client.on("notice", notice => {
+      if (/^Holiday dispatch reschedule: \d+ booking\(s\) moved from 21 December to 18 December 2026\.$/.test(notice.message)) console.log(notice.message);
+    });
     await migrate(client, migrations);
   } catch (error) {
     // Never print connection strings, SQL parameters or raw provider errors.
